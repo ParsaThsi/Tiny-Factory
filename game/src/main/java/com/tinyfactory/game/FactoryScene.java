@@ -1,7 +1,6 @@
 package com.tinyfactory.game;
 
 import com.jme3.asset.AssetManager;
-import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
 import com.jme3.math.Vector3f;
 import com.jme3.renderer.queue.RenderQueue.ShadowMode;
@@ -83,14 +82,6 @@ public final class FactoryScene {
         return building;
     }
 
-    /** A 1x1 m box standing in for a machine until real models are added. */
-    public Geometry placeholderMachine(int tileX, int tileZ) {
-        Geometry machine = box("Machine", 0.45f, 0.5f, 0.45f, SAFETY_YELLOW);
-        machine.setLocalTranslation(coords.tileCenter(tileX, tileZ, 0.5f));
-        machine.setShadowMode(ShadowMode.CastAndReceive);
-        return machine;
-    }
-
     private Geometry wall(String name, float x, float z, float halfX, float halfZ) {
         Geometry wall = box(name, halfX, WALL_HEIGHT / 2, halfZ, WALL);
         wall.setLocalTranslation(x, WALL_HEIGHT / 2, z);
@@ -116,9 +107,7 @@ public final class FactoryScene {
         mesh.updateBound();
 
         Geometry lines = new Geometry("GridLines", mesh);
-        Material mat = new Material(assets, "Common/MatDefs/Misc/Unshaded.j3md");
-        mat.setColor("Color", GRID_LINE);
-        lines.setMaterial(mat);
+        lines.setMaterial(Materials.unshaded(assets, GRID_LINE));
         lines.setShadowMode(ShadowMode.Off);
         Vector3f origin = coords.gridToWorld(0, 0, 0.003f);
         lines.setLocalTranslation(origin);
@@ -133,15 +122,7 @@ public final class FactoryScene {
 
     private Geometry box(String name, float halfX, float halfY, float halfZ, ColorRGBA color) {
         Geometry geom = new Geometry(name, new Box(halfX, halfY, halfZ));
-        geom.setMaterial(litMaterial(color));
+        geom.setMaterial(Materials.lit(assets, color));
         return geom;
-    }
-
-    private Material litMaterial(ColorRGBA color) {
-        Material mat = new Material(assets, "Common/MatDefs/Light/Lighting.j3md");
-        mat.setBoolean("UseMaterialColors", true);
-        mat.setColor("Diffuse", color);
-        mat.setColor("Ambient", color);
-        return mat;
     }
 }

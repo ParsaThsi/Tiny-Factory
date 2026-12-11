@@ -1,0 +1,18 @@
+[
+  { "id": "print_casing",       "machine": "printer",      "inputs": { "plastic_filament": 1 },                             "output": "plastic_casing", "seconds": 4 },
+  { "id": "print_gear",         "machine": "printer",      "inputs": { "plastic_filament": 1 },                             "output": "gear",           "seconds": 4 },
+  { "id": "print_phone_stand",  "machine": "printer",      "inputs": { "plastic_filament": 1 },                             "output": "phone_stand",    "seconds": 4 },
+
+  { "id": "pro_casing",         "machine": "printer_pro",  "inputs": { "plastic_filament": 1 },                             "output": "plastic_casing", "seconds": 4 },
+  { "id": "pro_gear",           "machine": "printer_pro",  "inputs": { "plastic_filament": 1 },                             "output": "gear",           "seconds": 4 },
+  { "id": "pro_phone_stand",    "machine": "printer_pro",  "inputs": { "plastic_filament": 1 },                             "output": "phone_stand",    "seconds": 4 },
+
+  { "id": "press_frame",        "machine": "press",        "inputs": { "steel_sheet": 1 },                                  "output": "metal_frame",    "seconds": 3 },
+
+  { "id": "assemble_motor",     "machine": "assembler",    "inputs": { "gear": 1, "copper_wire": 1 },                       "output": "motor",          "seconds": 5 },
+  { "id": "assemble_remote",    "machine": "assembler",    "inputs": { "plastic_casing": 1, "circuit_board": 1 },           "output": "remote_control", "seconds": 5 },
+  { "id": "assemble_desk_fan",  "machine": "assembler",    "inputs": { "motor": 1, "plastic_casing": 1 },                   "output": "desk_fan",       "seconds": 5 },
+
+  { "id": "assemble_drill",     "machine": "assembler_xl", "inputs": { "motor": 1, "metal_frame": 1, "battery": 1 },        "output": "power_drill",    "seconds": 5 },
+  { "id": "assemble_rc_car",    "machine": "assembler_xl", "inputs": { "motor": 1, "plastic_casing": 1, "battery": 1 },     "output": "rc_car",         "seconds": 5 }
+]

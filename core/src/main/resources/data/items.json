@@ -1,0 +1,18 @@
+[
+  { "id": "plastic_filament", "name": "Plastic Filament", "category": "MATERIAL", "price": 4,  "color": "#E8E8E8" },
+  { "id": "steel_sheet",      "name": "Steel Sheet",      "category": "MATERIAL", "price": 6,  "color": "#8A9299" },
+  { "id": "copper_wire",      "name": "Copper Wire",      "category": "MATERIAL", "price": 5,  "color": "#C87533" },
+  { "id": "circuit_board",    "name": "Circuit Board",    "category": "MATERIAL", "price": 12, "color": "#2E8B57" },
+  { "id": "battery",          "name": "Battery",          "category": "MATERIAL", "price": 10, "color": "#3A3A3A" },
+
+  { "id": "plastic_casing",   "name": "Plastic Casing",   "category": "PART",     "price": 8,  "color": "#4FA3E0" },
+  { "id": "gear",             "name": "Gear",             "category": "PART",     "price": 7,  "color": "#F2C94C" },
+  { "id": "metal_frame",      "name": "Metal Frame",      "category": "PART",     "price": 10, "color": "#5F6B75" },
+  { "id": "motor",            "name": "Motor",            "category": "PART",     "price": 20, "color": "#B04A3A" },
+
+  { "id": "phone_stand",      "name": "Phone Stand",      "category": "PRODUCT",  "price": 12, "color": "#9B59B6" },
+  { "id": "remote_control",   "name": "Remote Control",   "category": "PRODUCT",  "price": 40, "color": "#222831" },
+  { "id": "desk_fan",         "name": "Desk Fan",         "category": "PRODUCT",  "price": 45, "color": "#00ADB5" },
+  { "id": "power_drill",      "name": "Power Drill",      "category": "PRODUCT",  "price": 95, "color": "#E67E22" },
+  { "id": "rc_car",           "name": "RC Car",           "category": "PRODUCT",  "price": 90, "color": "#E74C3C" }
+]

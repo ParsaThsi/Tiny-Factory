@@ -1,0 +1,137 @@
+package com.tinyfactory.core.sim;
+
+import com.tinyfactory.core.data.MachineSpec;
+import com.tinyfactory.core.data.Recipe;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * A machine that runs a recipe: the 3D printer, metal press and assemblers all use this class
+ * with different data. Items come in through any side except the front, collect in an input
+ * buffer, get processed, wait in an output buffer and leave through the front.
+ */
+public class ProcessingMachine extends Building {
+
+    public static final int INPUT_CAPACITY = 5;
+    public static final int OUTPUT_CAPACITY = 5;
+
+    private Recipe recipe;
+    private final Map<String, Integer> inputs = new HashMap<>();
+    private final Deque<Item> outputs = new ArrayDeque<>();
+
+    private boolean working;
+    private int progressTicks;
+    private int requiredTicks;
+    private MachineState state = MachineState.IDLE;
+
+    ProcessingMachine(Factory factory, MachineSpec spec, GridPos pos, Direction facing, Recipe recipe) {
+        super(factory, spec, pos, facing);
+        this.recipe = recipe;
+    }
+
+    /**
+     * Switches what the machine makes. Anything in the input buffer or in progress is discarded.
+     *
+     * @throws IllegalArgumentException if the recipe belongs to another machine
+     */
+    public void setRecipe(Recipe newRecipe) {
+        if (!newRecipe.machine().equals(spec().id())) {
+            throw new IllegalArgumentException(newRecipe.id() + " can't run on " + spec().id());
+        }
+        if (newRecipe.equals(recipe)) {
+            return;
+        }
+        recipe = newRecipe;
+        inputs.clear();
+        working = false;
+        progressTicks = 0;
+    }
+
+    @Override
+    public boolean accept(Item item, Direction fromSide) {
+        if (fromSide == facing() || recipe == null) {
+            return false;
+        }
+        String id = item.type().id();
+        Integer needed = recipe.inputs().get(id);
+        if (needed == null) {
+            return false; // not an ingredient of the current recipe
+        }
+        if (inputs.getOrDefault(id, 0) >= Math.max(INPUT_CAPACITY, needed)) {
+            return false;
+        }
+        inputs.merge(id, 1, Integer::sum);
+        return true;
+    }
+
+    @Override
+    protected void tick(long tick) {
+        boolean finishedButBlocked = false;
+        if (working) {
+            if (progressTicks < requiredTicks) {
+                progressTicks++;
+            }
+            if (progressTicks >= requiredTicks) {
+                if (outputs.size() + recipe.outputCount() <= OUTPUT_CAPACITY) {
+                    for (int i = 0; i < recipe.outputCount(); i++) {
+                        outputs.addLast(factory.createItem(factory.data().item(recipe.output())));
+                    }
+                    working = false;
+                } else {
+                    finishedButBlocked = true;
+                }
+            }
+        }
+
+        if (!working && recipe != null && hasAllInputs()) {
+            recipe.inputs().forEach((id, amount) -> inputs.merge(id, -amount, Integer::sum));
+            working = true;
+            progressTicks = 0;
+            requiredTicks = Math.max(1, Math.round(recipe.seconds() * Factory.TICKS_PER_SECOND / spec().speed()));
+        }
+
+        if (!outputs.isEmpty() && pushForward(outputs.peekFirst())) {
+            outputs.pollFirst();
+        }
+
+        if (finishedButBlocked || (!working && outputs.size() >= OUTPUT_CAPACITY)) {
+            state = MachineState.BLOCKED;
+        } else {
+            state = working ? MachineState.WORKING : MachineState.IDLE;
+        }
+    }
+
+    private boolean hasAllInputs() {
+        for (Map.Entry<String, Integer> need : recipe.inputs().entrySet()) {
+            if (inputs.getOrDefault(need.getKey(), 0) < need.getValue()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public MachineState state() {
+        return state;
+    }
+
+    public Recipe recipe() {
+        return recipe;
+    }
+
+    public int inputCount(String itemId) {
+        return inputs.getOrDefault(itemId, 0);
+    }
+
+    public int outputCount() {
+        return outputs.size();
+    }
+
+    /** 0..1 progress of the current run, for progress bars. */
+    public float progress() {
+        return working && requiredTicks > 0 ? (float) progressTicks / requiredTicks : 0f;
+    }
+}

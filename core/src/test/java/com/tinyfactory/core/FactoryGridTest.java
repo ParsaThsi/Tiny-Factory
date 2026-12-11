@@ -35,6 +35,15 @@ class FactoryGridTest {
     }
 
     @Test
+    void lowObjectsOccupyTheTileButCanBeWalkedOver() {
+        FactoryGrid grid = new FactoryGrid(10, 8);
+        grid.place(1, 1, false);
+
+        assertFalse(grid.isFree(1, 1), "can't build on it");
+        assertTrue(grid.isWalkable(1, 1), "can walk over it");
+    }
+
+    @Test
     void rejectsInvalidSize() {
         assertThrows(IllegalArgumentException.class, () -> new FactoryGrid(0, 5));
     }

@@ -21,6 +21,7 @@
 
         <jme.version>3.8.1-stable</jme.version>
         <junit.version>5.11.4</junit.version>
+        <jackson.version>2.18.2</jackson.version>
 
         <!-- exec:java only runs in the game module, which turns skip off and sets the real main class.
              Other modules still need some mainClass value, or Maven rejects the goal before it can skip. -->
@@ -54,6 +55,11 @@
                 <groupId>org.jmonkeyengine</groupId>
                 <artifactId>jme3-plugins</artifactId>
                 <version>${jme.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.fasterxml.jackson.core</groupId>
+                <artifactId>jackson-databind</artifactId>
+                <version>${jackson.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.junit.jupiter</groupId>

@@ -28,7 +28,7 @@ public final class CollisionResolver {
     }
 
     /**
-     * True if a player box centred at (x, z) touches only free tiles.
+     * True if a player box centred at (x, z) touches only walkable tiles.
      * Checking the four corners is enough because the box is smaller than one tile.
      */
     public static boolean canStand(FactoryGrid grid, float x, float z, float radius) {
@@ -46,6 +46,6 @@ public final class CollisionResolver {
     }
 
     private static boolean isFreeAt(FactoryGrid grid, float x, float z) {
-        return grid.isFree((int) Math.floor(x), (int) Math.floor(z));
+        return grid.isWalkable((int) Math.floor(x), (int) Math.floor(z));
     }
 }
