@@ -57,7 +57,6 @@ public class GameSession {
 
     public void tick() {
         factory.tick();
-        workstations.forEach(Workstation::tick);
         supplier.tick(factory.currentTick());
     }
 

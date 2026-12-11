@@ -22,7 +22,7 @@ In IntelliJ: open the folder, set Project SDK to JDK 21, then run `TinyFactoryAp
 |---|---|
 | WASD / mouse | Walk / look |
 | Shift | Sprint |
-| E | Interact: use the order computer, pick up a box, restock a machine or workstation tray, do the next assembly step, take products from an output crate, ship a box, throw a box in the bin |
+| E | Interact: use the order computer, pick up a box, restock a machine or workstation tray, step up to the workbench, take products from an output crate, ship a box, throw a box in the bin |
 | Q | Put down the box you're carrying |
 | Esc | Close the computer / quit |
 
@@ -33,8 +33,8 @@ Saves one image and exits, with player input off:
 
 ## How to play (so far)
 1. Order parts at the computer on the left wall; boxes arrive at the loading door after 15 s.
-2. Carry a box to the workstation at the back and press E to fill its tray. Press E on the bench to place the main part, then again for each attachment.
-3. Finished products land in the output crate. Take them out with E and carry the box to the shipping pallet in the front-right corner. Press E to ship and get paid.
+2. Carry a box to the workstation at the back and press E to fill its tray. With empty hands, press E on the bench to step up to it: drag the main part onto the mat, each attachment onto its outline, then the finished product into the crate. E/Esc steps back.
+3. Back on the floor, take the products out of the crate with E and carry the box to the shipping pallet in the front-right corner. Press E to ship and get paid.
 4. The Assembler T1 does the same by itself once its parts are stocked; empty its crate before it fills up.
 
 ## Modules

@@ -29,6 +29,7 @@ import com.tinyfactory.core.sim.Direction;
 import com.tinyfactory.core.sim.Factory;
 import com.tinyfactory.core.sim.GridPos;
 import com.tinyfactory.core.sim.Restockable;
+import com.tinyfactory.game.interact.BenchModeState;
 import com.tinyfactory.game.interact.BoxEntity;
 import com.tinyfactory.game.interact.CrateInteractable;
 import com.tinyfactory.game.interact.Hands;
@@ -53,8 +54,8 @@ import java.util.function.Consumer;
  * {@code -Dtf.screenshotAt=<seconds>} picks when, {@code -Dtf.yaw} / {@code -Dtf.pitch} (degrees)
  * aim the camera. Player movement is off in this mode.
  * {@code -Dtf.demo=boxes} orders three boxes at start; {@code -Dtf.demo=computer} opens the
- * order computer; {@code -Dtf.demo=assembly} stocks the workstation and assembler and keeps the
- * bench assembling. {@code -Dtf.x} / {@code -Dtf.z} move the camera (grid coordinates).
+ * order computer; {@code -Dtf.demo=assembly} stocks the workstation and assembler and shows the bench
+ * close-up mid-assembly. {@code -Dtf.x} / {@code -Dtf.z} move the camera (grid coordinates).
  */
 public class TinyFactoryApp extends SimpleApplication {
 
@@ -67,7 +68,8 @@ public class TinyFactoryApp extends SimpleApplication {
     private String shownHud = "";
     private Workstation workstation;
     private WorkstationView workstationView;
-    private boolean autoAssemble;
+    private BenchModeState benchMode;
+    private BitmapText crosshair;
 
     private ScreenshotAppState screenshots;
     private float elapsed;
@@ -143,7 +145,7 @@ public class TinyFactoryApp extends SimpleApplication {
         grid.place(1, 0);
         grid.place(2, 0);
         workstationView = new WorkstationView(assetManager, session, workstation, interactables,
-                interaction::toast, giveToPlayer);
+                interaction::toast, giveToPlayer, () -> benchMode.enter());
         workstationView.place(coords.gridToWorld(2f, 0.5f, 0));
         world.attachChild(workstationView.node());
 
@@ -153,6 +155,8 @@ public class TinyFactoryApp extends SimpleApplication {
 
         addLights();
         addHud();
+        benchMode = new BenchModeState(workstationView, workstation, data, crosshair, player, interaction);
+        stateManager.attach(benchMode);
         setUpEscapeKey();
 
         if (setUpScreenshotMode()) {
@@ -275,7 +279,7 @@ public class TinyFactoryApp extends SimpleApplication {
     }
 
     private void addHud() {
-        BitmapText crosshair = new BitmapText(guiFont);
+        crosshair = new BitmapText(guiFont);
         crosshair.setSize(guiFont.getCharSet().getRenderedSize() * 1.5f);
         crosshair.setText("+");
         crosshair.setLocalTranslation(
@@ -315,7 +319,7 @@ public class TinyFactoryApp extends SimpleApplication {
         }
     }
 
-    /** Esc closes the order computer if it's open, otherwise quits (a pause menu comes later). */
+    /** Esc closes the order computer or steps back from the bench, otherwise quits (a pause menu comes later). */
     private void setUpEscapeKey() {
         inputManager.deleteMapping(INPUT_MAPPING_EXIT);
         inputManager.addMapping(ESCAPE, new KeyTrigger(KeyInput.KEY_ESCAPE));
@@ -325,6 +329,8 @@ public class TinyFactoryApp extends SimpleApplication {
             }
             if (orderComputer.isEnabled()) {
                 orderComputer.close();
+            } else if (benchMode.isEnabled()) {
+                benchMode.leave();
             } else {
                 stop();
             }
@@ -340,13 +346,22 @@ public class TinyFactoryApp extends SimpleApplication {
             }
             case "computer" -> orderComputer.open();
             case "assembly" -> {
-                // Stock the workstation and the assembler so both are busy in the screenshot.
+                // Stock the bench and the assembler, build two phone stands, put a third
+                // half-way together and step up to the bench.
                 for (String part : new String[] {"stand_base", "hinge", "rubber_pad"}) {
                     workstation.restock(session.data().item(part), 10);
                     ((Restockable) session.factory().buildingAt(new GridPos(4, 2)).orElseThrow())
                             .restock(session.data().item(part), 10);
                 }
-                autoAssemble = true;
+                for (int i = 0; i < 2; i++) {
+                    workstation.place("stand_base");
+                    workstation.place("hinge");
+                    workstation.place("rubber_pad");
+                    workstation.pack();
+                }
+                workstation.place("stand_base");
+                workstation.place("hinge");
+                benchMode.enter();
             }
             default -> { }
         }
@@ -370,9 +385,6 @@ public class TinyFactoryApp extends SimpleApplication {
     public void simpleUpdate(float tpf) {
         updateHud();
         workstationView.update();
-        if (autoAssemble) {
-            workstation.startStep(); // demo only: presses E at the bench whenever it can
-        }
 
         if (screenshots == null) {
             return;

@@ -66,10 +66,10 @@ class GameSessionTest {
         Workstation bench = session.addWorkstation();
         orderPhoneStandParts(session).forEach(box -> box.unloadInto(bench));
 
-        for (int step = 0; step < 3; step++) {
-            assertTrue(bench.startStep());
-            run(session, Workstation.STEP_TICKS); // the session ticks the bench
-        }
+        bench.place("stand_base");
+        bench.place("hinge");
+        bench.place("rubber_pad");
+        assertTrue(bench.pack());
         Box crate = session.collect(bench).orElseThrow();
         assertEquals(1, crate.count());
         assertEquals(15, session.ship(crate).orElseThrow().payment());

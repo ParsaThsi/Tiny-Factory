@@ -71,10 +71,10 @@ Bought machines arrive as a large crate at the loading door. Carry it and place 
 1. **Pick a product** on the workstation's small screen, e.g. Desk Fan.
 2. **The workstation shows its recipe:** one main component plus 2–3 attachments, each with its own tray.
 3. **Restock the trays** by pressing E on the workstation while holding a box.
-4. **Assemble:** press E to place the main component, then press E once for each attachment. Each step takes a short moment and has a small animation and sound.
-5. **The finished product** lands in the output crate (up to 10). Press E on the crate to take them out as a box of products, then carry it to the shipping area.
+4. **Assemble at the bench:** press E on the bench with empty hands to step up to it. The camera moves to a close-up of the table and the mouse cursor appears (like the packing station in Schedule 1). Drag the main component from its tray onto the work mat, then drag each attachment onto its see-through outline, in any order. E or Esc steps back.
+5. **Pack it:** drag the finished product into the output crate (up to 10). Back on the factory floor, press E on the crate to take the products out as a box, then carry it to the shipping area.
 
-A step takes 1.5 seconds, so a 3-part product takes about 5 seconds by hand. A T1 assembler takes 12 seconds per product but needs no player. A T2 takes 6 seconds.
+A practised player makes a 3-part product in about 5 seconds by hand. A T1 assembler takes 12 seconds per product but needs no player. A T2 takes 6 seconds.
 
 **Machines work the same way:** finished products go into an output crate (10) in front of the machine. A full crate stops the machine until the player empties it, unless a belt or shipping dock sits in front (level 4+).
 

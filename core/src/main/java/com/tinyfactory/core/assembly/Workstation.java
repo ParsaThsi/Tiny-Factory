@@ -3,22 +3,22 @@ package com.tinyfactory.core.assembly;
 import com.tinyfactory.core.data.GameData;
 import com.tinyfactory.core.data.ItemType;
 import com.tinyfactory.core.data.Recipe;
-import com.tinyfactory.core.sim.Factory;
 import com.tinyfactory.core.sim.OutputSource;
 import com.tinyfactory.core.sim.Restockable;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The workbench where the player assembles products by hand.
  *
- * <p>A product is built in steps: first the main component, then each attachment. The player
- * starts each step with E; a step takes {@link #STEP_TICKS} to finish. Parts come from trays
- * that are restocked from boxes, and finished products go into an output crate.
+ * <p>The player drags parts from the trays onto the work mat: first the main component, then
+ * each attachment in any order. When every part is on, the finished product is packed into
+ * the output crate. The game handles the dragging; this class holds the rules and the state.
  *
  * <p>Uses the same recipes as the Assembler T1, so a product can be made by hand first and
  * by machine later.
@@ -27,18 +27,22 @@ public class Workstation implements Restockable, OutputSource {
 
     public static final int TRAY_CAPACITY = 10;
     public static final int OUTPUT_CAPACITY = 10;
-    /** 1.5 seconds per step: a 3-part product takes about 5 seconds with the key presses. */
-    public static final int STEP_TICKS = 30;
 
-    public enum Status {
-        /** The next step can start. */
-        READY,
-        /** A step is in progress. */
-        WORKING,
-        /** The tray for the next part is empty. */
-        MISSING_PART,
-        /** The output crate is full; empty it before starting another product. */
-        OUTPUT_FULL
+    /** What happened when the player tried to put a part on the mat. */
+    public enum PlaceResult {
+        PLACED,
+        /** The main component has to go on first. */
+        NEED_MAIN_FIRST,
+        /** The current product doesn't use this part. */
+        NOT_IN_RECIPE,
+        /** That part is already on the product. */
+        ALREADY_ATTACHED,
+        /** The tray for this part is empty. */
+        TRAY_EMPTY,
+        /** The output crate is full, so there's nowhere for a new product to go. */
+        OUTPUT_FULL,
+        /** A finished product is still on the mat; pack it first. */
+        PRODUCT_WAITING
     }
 
     private final GameData data;
@@ -47,10 +51,11 @@ public class Workstation implements Restockable, OutputSource {
 
     /** Part stock by item id. Kept when switching products, so nothing is lost. */
     private final Map<String, Integer> trays = new HashMap<>();
-    private int stepsDone;
-    private int stepTicksLeft;
+    private boolean mainPlaced;
+    private final Set<String> attached = new LinkedHashSet<>();
     private int outputCount;
     private ItemType outputType;
+    private int totalAssembled;
 
     /** @param recipeMachine whose recipes it can make (the Assembler T1's) */
     public Workstation(GameData data, String recipeMachine) {
@@ -76,9 +81,9 @@ public class Workstation implements Restockable, OutputSource {
         return data.item(recipe.output());
     }
 
-    /** The product can only change with nothing half-built and the output crate empty. */
+    /** The product can only change with the mat clear and the output crate empty. */
     public boolean canChangeRecipe() {
-        return stepsDone == 0 && stepTicksLeft == 0 && outputCount == 0;
+        return !mainPlaced && outputCount == 0;
     }
 
     /** @return false if the switch isn't allowed right now */
@@ -100,77 +105,99 @@ public class Workstation implements Restockable, OutputSource {
 
     // ---- assembling --------------------------------------------------------------------
 
-    /** The parts of the current product in build order: main component first. */
-    public List<String> steps() {
-        List<String> steps = new ArrayList<>();
-        steps.add(recipe.main());
-        steps.addAll(recipe.attachments());
-        return Collections.unmodifiableList(steps);
+    public ItemType mainPart() {
+        return data.item(recipe.main());
     }
 
-    /** How many parts of the current product are already on the bench. */
-    public int stepsDone() {
-        return stepsDone;
+    public List<String> attachments() {
+        return recipe.attachments();
     }
 
-    /** The part the next (or current) step uses. */
-    public ItemType nextPart() {
-        return data.item(steps().get(stepsDone));
+    /** Every part of the current product, main component first; the order the trays are in. */
+    public List<String> parts() {
+        List<String> parts = new java.util.ArrayList<>();
+        parts.add(recipe.main());
+        parts.addAll(recipe.attachments());
+        return List.copyOf(parts);
     }
 
-    public Status status() {
-        if (stepTicksLeft > 0) {
-            return Status.WORKING;
+    public boolean isMainPlaced() {
+        return mainPlaced;
+    }
+
+    public boolean isAttached(String partId) {
+        return attached.contains(partId);
+    }
+
+    public Set<String> attached() {
+        return Collections.unmodifiableSet(attached);
+    }
+
+    /** True when every part is on and the product is waiting to be packed. */
+    public boolean isComplete() {
+        return mainPlaced && attached.size() == recipe.attachments().size();
+    }
+
+    /** What would happen if the player put this part on the mat now. Changes nothing. */
+    public PlaceResult check(String partId) {
+        if (isComplete()) {
+            return PlaceResult.PRODUCT_WAITING;
         }
-        if (stepsDone == 0 && outputCount + recipe.outputCount() > OUTPUT_CAPACITY) {
-            return Status.OUTPUT_FULL;
+        Integer amount = recipe.inputs().get(partId);
+        if (amount == null) {
+            return PlaceResult.NOT_IN_RECIPE;
         }
-        String part = steps().get(stepsDone);
-        if (trayCount(part) < recipe.inputs().get(part)) {
-            return Status.MISSING_PART;
+        boolean isMain = partId.equals(recipe.main());
+        if (!mainPlaced && !isMain) {
+            return PlaceResult.NEED_MAIN_FIRST;
         }
-        return Status.READY;
+        if ((isMain && mainPlaced) || attached.contains(partId)) {
+            return PlaceResult.ALREADY_ATTACHED;
+        }
+        if (isMain && outputCount + recipe.outputCount() > OUTPUT_CAPACITY) {
+            return PlaceResult.OUTPUT_FULL;
+        }
+        if (trayCount(partId) < amount) {
+            return PlaceResult.TRAY_EMPTY;
+        }
+        return PlaceResult.PLACED;
+    }
+
+    /** Takes the part from its tray and puts it on the product, if the rules allow it. */
+    public PlaceResult place(String partId) {
+        PlaceResult result = check(partId);
+        if (result != PlaceResult.PLACED) {
+            return result;
+        }
+        trays.merge(partId, -recipe.inputs().get(partId), Integer::sum);
+        if (partId.equals(recipe.main())) {
+            mainPlaced = true;
+        } else {
+            attached.add(partId);
+        }
+        return result;
     }
 
     /**
-     * Starts the next step: takes the part from its tray and begins attaching it.
+     * Moves the finished product from the mat into the output crate.
      *
-     * @return false if the step can't start (see {@link #status()})
+     * @return false if the product isn't finished
      */
-    public boolean startStep() {
-        if (status() != Status.READY) {
+    public boolean pack() {
+        if (!isComplete()) {
             return false;
         }
-        String part = steps().get(stepsDone);
-        trays.merge(part, -recipe.inputs().get(part), Integer::sum);
-        stepTicksLeft = STEP_TICKS;
+        outputType = product();
+        outputCount += recipe.outputCount();
+        totalAssembled += recipe.outputCount();
+        mainPlaced = false;
+        attached.clear();
         return true;
     }
 
-    /** 0..1 progress of the step being worked on. */
-    public float stepProgress() {
-        return stepTicksLeft == 0 ? 0f : 1f - (float) stepTicksLeft / STEP_TICKS;
-    }
-
-    /** Call once per simulation tick. */
-    public void tick() {
-        if (stepTicksLeft == 0) {
-            return;
-        }
-        stepTicksLeft--;
-        if (stepTicksLeft == 0) {
-            stepsDone++;
-            if (stepsDone == steps().size()) {
-                outputType = product();
-                outputCount += recipe.outputCount();
-                stepsDone = 0;
-            }
-        }
-    }
-
-    /** Seconds one product takes by hand, not counting the time between key presses. */
-    public float secondsPerProduct() {
-        return (float) steps().size() * STEP_TICKS / Factory.TICKS_PER_SECOND;
+    /** How many products this bench has made in total. */
+    public int totalAssembled() {
+        return totalAssembled;
     }
 
     // ---- trays -------------------------------------------------------------------------

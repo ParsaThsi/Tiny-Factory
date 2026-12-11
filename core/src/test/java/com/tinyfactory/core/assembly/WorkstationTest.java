@@ -1,5 +1,6 @@
 package com.tinyfactory.core.assembly;
 
+import com.tinyfactory.core.assembly.Workstation.PlaceResult;
 import com.tinyfactory.core.data.GameData;
 import com.tinyfactory.core.data.ItemType;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,64 +32,83 @@ class WorkstationTest {
         stock("rubber_pad", count);
     }
 
-    private void finishStep() {
-        assertTrue(bench.startStep());
-        for (int i = 0; i < Workstation.STEP_TICKS; i++) {
-            bench.tick();
-        }
+    private void buildPhoneStand() {
+        assertEquals(PlaceResult.PLACED, bench.place("stand_base"));
+        assertEquals(PlaceResult.PLACED, bench.place("hinge"));
+        assertEquals(PlaceResult.PLACED, bench.place("rubber_pad"));
+        assertTrue(bench.pack());
     }
 
     @Test
-    void stepsAreMainComponentThenAttachments() {
-        assertEquals(List.of("stand_base", "hinge", "rubber_pad"), bench.steps());
+    void partsAreMainComponentThenAttachments() {
+        assertEquals(List.of("stand_base", "hinge", "rubber_pad"), bench.parts());
+        assertEquals("stand_base", bench.mainPart().id());
     }
 
     @Test
-    void assemblesAPhoneStandInThreeSteps() {
+    void assemblingAndPackingAPhoneStand() {
         stockPhoneStandParts(1);
 
-        finishStep();
-        assertEquals(1, bench.stepsDone());
-        assertEquals("hinge", bench.nextPart().id());
-        finishStep();
-        assertEquals(0, bench.outputCount());
-        finishStep();
+        assertEquals(PlaceResult.PLACED, bench.place("stand_base"));
+        assertTrue(bench.isMainPlaced());
+        assertFalse(bench.isComplete());
+        // Attachments can go on in any order
+        assertEquals(PlaceResult.PLACED, bench.place("rubber_pad"));
+        assertEquals(PlaceResult.PLACED, bench.place("hinge"));
+        assertTrue(bench.isComplete());
+        assertEquals(0, bench.outputCount(), "not in the crate until packed");
 
+        assertTrue(bench.pack());
         assertEquals(1, bench.outputCount());
         assertEquals("phone_stand", bench.outputType().id());
-        assertEquals(0, bench.stepsDone());
-        assertEquals(0, bench.trayCount("stand_base"));
-        assertEquals(0, bench.trayCount("rubber_pad"));
+        assertFalse(bench.isMainPlaced());
+        assertTrue(bench.attached().isEmpty());
+        assertEquals(0, bench.trayCount("hinge"));
+        assertEquals(1, bench.totalAssembled());
     }
 
     @Test
-    void aStepTakesItsTimeAndCanNotBeDoubleStarted() {
+    void mainComponentGoesOnFirst() {
+        stockPhoneStandParts(1);
+        assertEquals(PlaceResult.NEED_MAIN_FIRST, bench.place("hinge"));
+        assertEquals(1, bench.trayCount("hinge"), "nothing taken from the tray");
+    }
+
+    @Test
+    void wrongPartsAreRefused() {
         stockPhoneStandParts(2);
-        assertTrue(bench.startStep());
-        assertEquals(Workstation.Status.WORKING, bench.status());
-        assertFalse(bench.startStep(), "already working on a step");
-
-        for (int i = 0; i < Workstation.STEP_TICKS - 1; i++) {
-            bench.tick();
-        }
-        assertEquals(0, bench.stepsDone());
-        bench.tick();
-        assertEquals(1, bench.stepsDone());
-        assertEquals(1, bench.trayCount("stand_base"), "only one base was used");
+        assertEquals(PlaceResult.NOT_IN_RECIPE, bench.place("motor"));
+        bench.place("stand_base");
+        assertEquals(PlaceResult.ALREADY_ATTACHED, bench.place("stand_base"));
+        bench.place("hinge");
+        assertEquals(PlaceResult.ALREADY_ATTACHED, bench.place("hinge"));
+        assertEquals(1, bench.trayCount("hinge"));
     }
 
     @Test
-    void waitsForMissingParts() {
+    void emptyTrayIsReported() {
         stock("stand_base", 1);
-        stock("hinge", 1);
-        finishStep();
-        finishStep();
-        assertEquals(Workstation.Status.MISSING_PART, bench.status());
-        assertEquals("rubber_pad", bench.nextPart().id());
-        assertFalse(bench.startStep());
+        bench.place("stand_base");
+        assertEquals(PlaceResult.TRAY_EMPTY, bench.place("hinge"));
+    }
 
-        stock("rubber_pad", 1);
-        assertEquals(Workstation.Status.READY, bench.status());
+    @Test
+    void finishedProductMustBePackedBeforeTheNextOne() {
+        stockPhoneStandParts(2);
+        bench.place("stand_base");
+        bench.place("hinge");
+        bench.place("rubber_pad");
+        assertEquals(PlaceResult.PRODUCT_WAITING, bench.place("stand_base"));
+        assertTrue(bench.pack());
+        assertFalse(bench.pack(), "nothing left to pack");
+    }
+
+    @Test
+    void checkChangesNothing() {
+        stockPhoneStandParts(1);
+        assertEquals(PlaceResult.PLACED, bench.check("stand_base"));
+        assertFalse(bench.isMainPlaced());
+        assertEquals(1, bench.trayCount("stand_base"));
     }
 
     @Test
@@ -102,29 +122,27 @@ class WorkstationTest {
     @Test
     void fullOutputCrateStopsNewProducts() {
         stockPhoneStandParts(10);
-        for (int product = 0; product < Workstation.OUTPUT_CAPACITY; product++) {
-            finishStep();
-            finishStep();
-            finishStep();
+        for (int i = 0; i < Workstation.OUTPUT_CAPACITY; i++) {
+            buildPhoneStand();
         }
         stockPhoneStandParts(1);
-        assertEquals(Workstation.OUTPUT_CAPACITY, bench.outputCount());
-        assertEquals(Workstation.Status.OUTPUT_FULL, bench.status());
+        assertEquals(PlaceResult.OUTPUT_FULL, bench.place("stand_base"));
 
         assertEquals(4, bench.takeOutput(4));
         assertEquals(6, bench.outputCount());
-        assertEquals(Workstation.Status.READY, bench.status());
+        assertEquals(PlaceResult.PLACED, bench.place("stand_base"));
     }
 
     @Test
-    void productCanOnlyChangeBetweenProducts() {
+    void productCanOnlyChangeWithAClearMatAndEmptyCrate() {
         stockPhoneStandParts(1);
-        finishStep();
-        assertFalse(bench.canChangeRecipe(), "a stand base is half-built");
+        bench.place("stand_base");
+        assertFalse(bench.canChangeRecipe(), "a stand base is on the mat");
         assertFalse(bench.selectNextRecipe());
 
-        finishStep();
-        finishStep();
+        bench.place("hinge");
+        bench.place("rubber_pad");
+        bench.pack();
         assertFalse(bench.canChangeRecipe(), "output crate still has a phone stand");
         bench.takeOutput(10);
 
@@ -141,10 +159,5 @@ class WorkstationTest {
             bench.selectNextRecipe();
         }
         assertEquals(6, bench.trayCount("hinge"));
-    }
-
-    @Test
-    void secondsPerProductMatchesTheDesign() {
-        assertEquals(4.5f, bench.secondsPerProduct(), 0.001f, "3 steps x 1.5 s");
     }
 }
