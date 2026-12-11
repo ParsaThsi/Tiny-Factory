@@ -1,24 +1,35 @@
 # Tiny Factory — Game Design Document
 
-*Working title. Version 0.1, 2026-12-10.*
+*Working title. Version 0.2, 2026-12-10. Reworked around hands-on assembly, boxes and days.*
 
 ## 1. Pitch
 
-A first-person factory builder. You start in a small, empty factory unit. You order materials, parts and machines from a supplier terminal, place 3D printers, presses, assemblers and conveyor belts, and turn raw materials into modern products for customer contracts. Profits buy higher-tier machines, more automation and bigger factory buildings.
+A first-person factory game. You start alone in a small, empty factory unit with a workbench and an order computer. You order parts, carry the boxes in, and assemble products by hand to fill each day's contracts. Leveling up unlocks machines that take over the work: first a moderate T1 assembler, then a fast T2, and later conveyor belts and part-making machines, until the factory runs itself.
 
 ## 2. Design pillars
 
-1. **Hands-on first, automated later.** Early on you carry crates and feed machines by hand. Belts and upgrades gradually take that work off you.
-2. **Parts are reused.** A small set of parts combines into many products, so every new machine opens up several recipes.
-3. **Always something to order next.** The supplier catalog is the progression system: new parts, new machines, new buildings.
-4. **Small and finished beats big and broken.** Scope is cut to what can ship in 2–3 weeks.
+1. **Do it by hand first, then automate it.** Every product starts as manual work at the workstation. Automation is the reward.
+2. **Physical logistics.** Everything arrives in boxes that you carry and unpack. Running out of stock is the main problem to manage.
+3. **Parts are reused.** A small set of parts combines into many products, so every unlock is useful in several places.
+4. **Days give structure.** Each day has contracts, a deadline and a summary with rewards and unlocks.
+5. **Small and finished beats big and broken.**
 
 ## 3. Core loop
 
+**Each day:**
 ```
-Take a contract  →  Order materials  →  Build/adjust production line
-      ↑                                              ↓
-Unlock catalog items  ←  Earn money + reputation  ←  Ship products
+08:00  Read today's contracts on the computer
+       Order parts -> boxes arrive at the loading door
+       Carry boxes -> restock the workstation / machines
+       Assemble by hand, or collect from machines
+       Pack finished products -> carry to the shipping dock
+18:00  Day ends -> summary: money, XP, level up, new unlocks
+```
+
+**Across the game, each product goes through three stages:**
+```
+Manual (workstation)  ->  Assembler T1 (moderate, stocked by hand)  ->  Assembler T2 (fast)
+                                                   later: belts + hoppers move items for you
 ```
 
 ## 4. Controls (keyboard and mouse)
@@ -26,157 +37,189 @@ Unlock catalog items  ←  Earn money + reputation  ←  Ship products
 | Input | Action |
 |---|---|
 | WASD / mouse | Walk / look |
-| Left click | Place machine (build mode) / pick up crate |
-| Right click | Drop crate / cancel |
-| E | Interact: open machine, use terminal, feed a machine |
-| B | Toggle build mode (catalog of owned machines) |
-| R | Rotate machine being placed |
-| X | Pick up / remove placed machine (refund to inventory) |
-| Tab | Open the supplier / contracts terminal |
+| Shift | Sprint |
+| E | Interact with what you're looking at: pick up a box, use the computer, restock a machine, assemble at the workstation, collect output |
+| Q | Put down / drop the box you're holding |
+| R | Rotate a machine while placing it |
+| B | Place mode for machines you've bought (later) |
+| Tab | Day info: clock, contracts, money |
 | Esc | Pause menu |
 
-**Placement:** the floor is a grid of 1 m tiles. In build mode, a transparent "ghost" of the machine snaps to the tile you are looking at. It turns green when valid and red when blocked. This keeps the first-person feel while the simulation stays on a simple grid.
+Everything is based on **looking at something and pressing E**, with a short prompt under the crosshair (e.g. "E: Restock Workstation (Gear x8)").
 
-## 5. Items
+## 5. Stations and objects
 
-### Materials (ordered from the supplier)
-| Item | Cost | Notes |
+| Object | Unlock | What it does |
 |---|---|---|
-| Plastic Filament | $4 | Feeds the 3D printer |
-| Steel Sheet | $6 | Feeds the metal press |
-| Copper Wire | $5 | Used in motors |
-| Circuit Board | $12 | Electronics; unlocked at Rep 2 |
-| Battery | $10 | Cordless products; unlocked at Rep 3 |
+| **Order Computer** | Start | Buy parts and machines; view and accept contracts |
+| **Loading Door** | Start | Ordered boxes appear here after a short delay (10–20 s) |
+| **Box** | — | Holds 10 of one item. Carry one at a time. Press E on a station to unload into it; leftovers stay in the box. Empty boxes go in the bin |
+| **Workstation** | Start | Manual assembly (section 6). Has a part tray for each part of the selected product |
+| **Shipping Dock** | Start | Drop products (or a packed box of them) here to ship them to contracts |
+| **Trash Bin** | Start | Throw away empty boxes |
+| **Assembler T1** | Level 2 | Stocked by hand, assembles any unlocked product at moderate speed |
+| **Storage Shelf** | Level 3 | Holds boxes off the floor |
+| **Input Hopper + Conveyor Belt** | Level 4 | Unpack a box into a hopper; belts carry items between machines and to the dock |
+| **3D Printer** | Level 4 | Makes plastic parts from cheap filament |
+| **Metal Press** | Level 5 | Makes metal frames from steel sheet |
+| **Assembler T2** | Level 6 | Same as T1, about twice as fast, with bigger buffers |
 
-### Parts (made in the factory, reused across recipes)
-| Part | Made by | From |
+Bought machines arrive as a large crate at the loading door. Carry it and place it on the floor grid using a ghost preview (green = OK, red = blocked).
+
+## 6. Manual assembly (the workstation)
+
+1. **Pick a product** on the workstation's small screen, e.g. Desk Fan.
+2. **The workstation shows its recipe:** one main component plus 2–3 attachments, each with its own tray.
+3. **Restock the trays** by pressing E on the workstation while holding a box.
+4. **Assemble:** press E to place the main component, then press E once for each attachment. Each step takes a short moment and has a small animation and sound.
+5. **The finished product** lands in the output tray (up to 10). Press E to take them out as a box of products, then carry it to the shipping dock.
+
+A product takes about 5 seconds by hand. A T1 assembler takes 12 seconds per product but needs no player. A T2 takes 6 seconds.
+
+## 7. Items
+
+### Parts (ordered from the computer in boxes of 10)
+| Part | Box price | Later made by |
 |---|---|---|
-| Plastic Casing | 3D Printer | 1 Plastic Filament |
-| Gear | 3D Printer | 1 Plastic Filament |
-| Metal Frame | Metal Press | 1 Steel Sheet |
-| Motor | Assembler | Gear + Copper Wire |
+| Plastic Casing | $60 | 3D Printer (from filament) |
+| Stand Base | $40 | 3D Printer |
+| Hinge | $30 | 3D Printer |
+| Rubber Pad | $20 | — |
+| Fan Blades | $40 | 3D Printer |
+| Gear | $50 | 3D Printer |
+| Circuit Board | $100 | — |
+| Battery | $80 | — |
+| LED | $50 | — |
+| Motor | $150 | — |
+| Metal Frame | $90 | Metal Press (from steel sheet) |
+| Car Chassis | $70 | 3D Printer |
 
-### Products (sold to contracts)
-| Product | Recipe | Machine | Base price |
-|---|---|---|---|
-| Phone Stand | Plastic Casing | 3D Printer (direct) | $12 |
-| Remote Control | Plastic Casing + Circuit Board | Assembler | $40 |
-| Desk Fan | Motor + Plastic Casing | Assembler | $45 |
-| Power Drill | Motor + Metal Frame + Battery | Assembler XL | $95 |
-| RC Car | Motor + Plastic Casing + Battery | Assembler XL | $90 |
+### Raw materials (from Level 4)
+| Material | Box price | Makes |
+|---|---|---|
+| Plastic Filament | $25 | Plastic parts, via the 3D printer |
+| Steel Sheet | $45 | Metal frames, via the metal press |
 
-Reuse: **Plastic Casing** appears in 4 products, **Motor** in 3, and **Gear** feeds every Motor.
-
-## 6. Machines
-
-| Machine | Tier | Price | Inputs → Outputs | Speed |
+### Products (main component + attachments)
+| Product | Level | Main component | Attachments | Base price |
 |---|---|---|---|---|
-| Input Hopper | 1 | $50 | Delivered crate → items onto belt | 1 item / 1 s |
-| Conveyor Belt | 1 | $5 per tile | Moves items 1 tile | 1 tile / s |
-| 3D Printer | 1 | $200 | 1 input → 1 output, recipe chosen by player | 4 s |
-| Metal Press | 1 | $300 | Steel Sheet → Metal Frame | 3 s |
-| Assembler | 1 | $400 | 2 inputs → 1 output | 5 s |
-| Shipping Dock | 1 | free (starter) | Products → money for active contracts | instant |
-| Splitter / Merger | 2 | $40 | Route items between belts | — |
-| Fast Belt | 2 | $12 per tile | Moves items 1 tile | 2 tiles / s |
-| Printer Pro | 2 | $900 | Same as 3D Printer | 2 s |
-| Assembler XL | 2 | $1,200 | 3 inputs → 1 output | 5 s |
-| Auto-Order Hopper | 3 | $2,000 | Re-orders its material automatically when low | — |
+| Phone Stand | 1 | Stand Base | Hinge, Rubber Pad | $15 |
+| Remote Control | 1 | Plastic Casing | Circuit Board, Battery | $35 |
+| Desk Fan | 2 | Plastic Casing | Motor, Fan Blades | $45 |
+| Desk Lamp | 3 | Metal Frame | LED, Circuit Board | $40 |
+| RC Car | 5 | Car Chassis | Motor, Battery, Circuit Board | $80 |
+| Power Drill | 6 | Metal Frame | Motor, Battery, Gear | $85 |
 
-Every machine has: a grid size (1×1 or 2×2), a facing direction, input sides, one output side, a small input buffer (5 items) and an output buffer (5 items). If the output is blocked, the machine stops and shows a warning light.
+Reuse: Plastic Casing goes into 2 products, Circuit Board into 3, Battery into 3, Motor into 3.
 
-## 7. Progression
+## 8. Days, contracts and progression
 
-- **Money:** earned from contracts, spent on materials, machines and buildings.
-- **Reputation (Rep 1–5):** rises as contracts are completed. Each level unlocks new catalog items (materials, machines, contract types).
-- **Contracts:** "Deliver 20 Desk Fans within 10 minutes for $1,100." Three are offered at a time; harder ones pay more. Products shipped with no contract sell at 50% of base price.
-- **Deliveries:** ordered items arrive as crates at the loading door after a short delay (10–20 s). Early game you carry crates to machines by hand. The Input Hopper and belts automate that.
-- **Factory buildings:**
-  1. **Garage Unit**, 10 × 8 tiles (start)
-  2. **Workshop**, 18 × 12 tiles: $5,000, Rep 3
-  3. **Production Plant**, 30 × 20 tiles: $25,000, Rep 5 (post-MVP)
+### The day
+- Runs from **08:00 to 18:00** on an in-game clock. One in-game hour is one real minute, so a day is about **10 real minutes**.
+- You can **clock out early** at the time clock by the door.
+- The clock is always visible in the corner of the screen.
 
-## 8. Simulation rules
+### Contracts
+- Each morning the computer offers **2–4 contracts**, for example: "Deliver 12 Remote Controls by 18:00. Reward $520 + 60 XP."
+- Accept as many as you think you can finish.
+- Shipping counts toward the oldest open contract for that product.
+- **Failed contracts** (not done by 18:00) give no reward and cost a small reputation penalty, which slightly reduces future rewards.
+- Products shipped with no matching contract sell at **50%** of base price.
 
-- The simulation runs at a fixed **20 ticks per second**, independent of frame rate.
-- All factory logic lives in a pure-Java `core` module with **no engine code**, so it can be unit tested.
-- Belts hold up to 2 items per tile and push items toward their facing direction. An item moves onto the next tile only if there's space.
-- Machines pull from their input sides, process for N ticks and push to their output side.
-- Items on belts are only visual copies of the simulation state; the renderer reads the state each frame and interpolates positions smoothly.
+### End-of-day summary
+Income, spending, contracts done or failed, XP gained, and level-ups with their unlocks.
 
-## 9. Art and audio
+### Levels
+| Level | XP needed | Unlocks |
+|---|---|---|
+| 1 | 0 | Workstation, Phone Stand, Remote Control |
+| 2 | 100 | **Assembler T1**, Desk Fan |
+| 3 | 250 | Desk Lamp, Storage Shelf, second Workstation |
+| 4 | 450 | Conveyor Belt, Input Hopper, 3D Printer, Plastic Filament |
+| 5 | 700 | RC Car, Metal Press, Steel Sheet, bigger building (Workshop) |
+| 6 | 1000 | **Assembler T2**, Power Drill, Fast Belt |
 
-- **Style:** clean low-poly 3D with bright, flat colors and a modern industrial look (concrete floor, metal shelving, safety-yellow lines).
-- **Sources:** free low-poly asset packs with permissive licenses (e.g., CC0 packs from Kenney or Quaternius). Record the license of every asset in `assets/CREDITS.md`. Use the glTF (`.glb`) format.
-- **Made in-house:** UI, icons, colored item models (simple shapes), machine status lights.
-- **Audio:** free CC0 sound effects (belt hum, printer whir, ka-ching on sale) and one quiet background loop.
+Levels unlock *what you can buy*. Money is still needed to buy it.
 
-## 10. Technical architecture
+### Money
+- Start with **$300**.
+- Parts cost money, contracts pay money.
+- **Rent** of $100 a day starts on day 3, so there's always a reason to grow.
+
+## 9. Simulation rules
+
+- The simulation runs at a fixed **20 ticks per second** in the pure-Java `core` module, with no engine code, and is unit tested.
+- **Already built in M2:** data-driven items, recipes and machines; processing machines with input and output buffers; belts, hoppers and docks; IDLE/WORKING/BLOCKED states.
+- **To add:**
+  - Restocking machines directly from a box (not only from belts)
+  - The workstation's step-by-step manual recipe
+  - The game clock, contracts, XP and unlocks
+- The in-game clock runs on the same ticks, so a day is fully testable in code.
+
+## 10. Art and audio
+
+- **Style:** clean low-poly 3D with flat colors and a modern industrial look: concrete floor, metal shelving, safety-yellow floor lines, cardboard boxes.
+- **Sources:** free low-poly asset packs with permissive licenses (e.g. CC0 packs from Kenney or Quaternius), with every asset's license recorded in `assets/CREDITS.md`. Format: glTF (`.glb`).
+- **Made in-house:** UI, icons, part models from simple shapes, status lights.
+- **Audio:** free CC0 sound effects (box thud, screwdriver whirr, printer, register "ka-ching" on shipping) and one quiet background loop.
+
+## 11. Technical architecture
 
 | Area | Choice |
 |---|---|
 | Language | Java 21 (LTS) |
-| Build | Maven, multi-module (Gradle if Maven becomes a problem) |
-| 3D engine | jMonkeyEngine 3 (Java 3D engine, LWJGL3 backend, glTF loading) |
-| Player movement | Custom first-person controller with grid-based collision (no physics library in the MVP) |
-| UI | jME GUI node + Lemur UI library |
-| Data | Items, recipes and machines in JSON (Jackson) |
-| Saves | JSON save file in the user's home folder |
+| Build | Maven multi-module, Maven Wrapper |
+| 3D engine | jMonkeyEngine 3.8 (LWJGL3) |
+| Player | Custom first-person controller with grid collision |
+| Interaction | Raycast from the crosshair; objects implement an `Interactable` interface |
+| UI | jME GUI node for the HUD; Lemur for the computer and summary screens |
+| Data | Items, recipes, machines, levels and contract templates in JSON (Jackson) |
+| Saves | JSON save file in the user's home folder (one save per day) |
 | Tests | JUnit 5 on the `core` module |
-| Packaging | maven-shade-plugin (fat JAR) → `jpackage` (Windows `.exe` with bundled Java) |
-| Steam (later) | steamworks4j |
+| Packaging | maven-shade-plugin → `jpackage` (Windows `.exe` with bundled Java) |
 
-```
-Tiny-Factory/
-├── pom.xml          parent POM
-├── core/            simulation: grid, items, belts, machines, recipes, economy  (pure Java + JUnit)
-├── game/            jMonkeyEngine app: rendering, first-person controls, build mode, UI, audio
-├── assets/          models, textures, sounds, data/*.json
-└── docs/            this document
-```
+## 12. Scope
 
-## 11. Scope
+### MVP (resume version)
+- Order computer, boxes and deliveries, carrying and restocking
+- Workstation with manual assembly
+- Shipping dock, money
+- Days, contracts, XP, levels 1–3 (Phone Stand, Remote, Desk Fan, Desk Lamp)
+- Assembler T1, placed with the ghost preview
+- Save and load, main menu, a Windows build
 
-### MVP (2–3 weeks)
-- First-person movement in the Garage Unit
-- Supplier terminal: order materials and machines
-- Crate deliveries, carry crates by hand
-- Build mode with ghost preview, rotate, remove
-- Machines: Input Hopper, Conveyor Belt, 3D Printer, Metal Press, Assembler, Shipping Dock
-- Products: Phone Stand, Remote Control, Desk Fan
-- Contracts, money, Rep 1–3
-- Save and load
-- Main menu, settings (mouse sensitivity, volume), Windows build
+### Full version (Steam)
+- Levels 4–6: belts and hoppers, 3D printer and press, Assembler T2
+- Bigger buildings, RC Car and Power Drill
+- Visual and audio polish, settings, achievements
 
-### After the MVP
-- Tier 2–3 machines, Workshop and Production Plant buildings
-- Power Drill and RC Car
-- Steam integration, achievements, more sound and polish
+## 13. Milestones
 
-## 12. Milestones
-
-Based on about 15 sessions of 2–3 hours.
-
-| # | Sessions | Goal | Done when |
+| # | Goal | Done when | Status |
 |---|---|---|---|
-| M0 | 1 | Setup | JDK 21, Maven, Git; an empty jME window opens with `mvn` |
-| M1 | 2–3 | Walk around | Factory floor, walls, lighting, first-person controls, crosshair |
-| M2 | 4–5 | Simulation core | Grid, items, belts and machines in `core`, with passing unit tests |
-| M3 | 6–8 | Build mode | Place, rotate and remove machines; items visibly move on belts and get processed |
-| M4 | 9–11 | Economy | Terminal UI, ordering, deliveries, crates, contracts, money, reputation |
-| M5 | 12–13 | Persistence and content | Save/load, all MVP recipes, balance pass |
-| M6 | 14–15 | Ship it | Menus, sounds, Windows `.exe`, README with screenshots/GIF for the resume |
+| M0 | Setup | Maven project builds, window opens | ✅ |
+| M1 | Walk around | Factory room, first-person controls, collision | ✅ |
+| M2 | Simulation core | Data-driven machines, belts and recipes with tests | ✅ |
+| M3 | Interaction and boxes | Look at objects and press E; order computer; boxes arrive at the door; carry, drop and restock | |
+| M4 | Workstation and shipping | Manual assembly steps, output box, shipping dock, money | |
+| M5 | Days and contracts | Clock, contracts, day summary, XP, levels, unlocks | |
+| M6 | Automation | Buy and place Assembler T1 with ghost preview; restock it; collect output | |
+| — | Visual slice | Lighting, ceiling, first real models, README screenshots | |
+| M7 | Save and ship | Save/load, menus, sounds, Windows `.exe` | |
+| M8+ | Full version | Belts/hoppers, printer/press, T2, bigger buildings | |
 
-## 13. Risks
+**Time:** M3–M7 is roughly 12–15 sessions. That's longer than the original 2–3 week plan, because hand assembly, boxes and days add a lot of game. The MVP is still a complete, playable loop.
+
+## 14. Risks
 
 | Risk | Mitigation |
 |---|---|
-| First-person 3D is the biggest scope risk | Grid placement instead of physics; cut tier 2 content first, never M0–M4 |
-| Asset packs don't match each other | Pick one main pack; recolor with a shared palette |
-| New to game dev | Simulation is plain Java (familiar territory); engine code is explained as it's written |
-| Performance with many items | Simulation stores items per tile; render with shared meshes |
+| Scope grew with days, boxes and manual assembly | Levels 1–3 only for the MVP; belts and T2 wait for the full version |
+| Carrying boxes can feel tedious | Big boxes (10 items), fast unloading, storage near stations; automation removes it later |
+| Balance (prices, speeds, XP) | All numbers in JSON; a test plays a simulated day to check a day is winnable |
+| New to game dev | Game logic stays plain Java with tests; engine code is explained as it's written |
 
-## 14. Open questions
+## 15. Open questions
 
 - Final game name (check Steam for conflicts before making a store page)
-- Whether to add a day/night cycle with rent or bills (adds pressure, adds scope)
+- Whether some contracts should span several days
