@@ -4,6 +4,7 @@ import com.tinyfactory.core.assembly.Workstation;
 import com.tinyfactory.core.data.GameData;
 import com.tinyfactory.core.data.ItemType;
 import com.tinyfactory.core.logistics.Box;
+import com.tinyfactory.core.logistics.Cart;
 import com.tinyfactory.core.logistics.IdSource;
 import com.tinyfactory.core.logistics.Shipping;
 import com.tinyfactory.core.logistics.Supplier;
@@ -62,6 +63,11 @@ public class GameSession {
 
     public Supplier.OrderResult order(String itemId) {
         return supplier.order(data.item(itemId), factory.currentTick());
+    }
+
+    /** Pays for and orders everything in the cart (all or nothing). */
+    public Supplier.CheckoutResult checkout(Cart cart) {
+        return supplier.checkout(cart, factory.currentTick());
     }
 
     public Workstation addWorkstation() {

@@ -29,10 +29,10 @@ In IntelliJ: open the folder, set Project SDK to JDK 21, then run `TinyFactoryAp
 ## Screenshot mode
 Saves one image and exits, with player input off:
 `java -Dtf.screenshot=screenshots -Dtf.screenshotAt=17 -Dtf.demo=boxes -Dtf.pitch=38 -jar game\target\tiny-factory.jar`
-(`tf.demo` is `boxes` to order three boxes at start, `computer` to open the order screen, or `assembly` to stock the workstation and assembler and keep the bench working. `tf.x`/`tf.z` move the camera, `tf.yaw`/`tf.pitch` aim it.)
+(`tf.demo` is `boxes` to order three boxes at start, `computer` to open the order screen with a few parts in the cart, or `assembly` to stock the workstation and assembler and keep the bench working. `tf.x`/`tf.z` move the camera, `tf.yaw`/`tf.pitch` aim it.)
 
 ## How to play (so far)
-1. Order parts at the computer on the left wall; boxes arrive at the loading door after 15 s.
+1. Use the computer on the left wall: click + / - to fill your cart, then Checkout. Boxes arrive at the loading door after 15 s.
 2. Carry a box to the workstation at the back and press E to fill its tray. With empty hands, press E on the bench to step up to it: drag the main part onto the mat, each attachment onto its outline, then the finished product into the crate. E/Esc steps back.
 3. Back on the floor, take the products out of the crate with E and carry the box to the shipping pallet in the front-right corner. Press E to ship and get paid.
 4. The Assembler T1 does the same by itself once its parts are stocked; empty its crate before it fills up.

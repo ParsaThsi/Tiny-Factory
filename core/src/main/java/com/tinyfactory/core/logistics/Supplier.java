@@ -57,6 +57,44 @@ public class Supplier {
         return OrderResult.ORDERED;
     }
 
+    public enum CheckoutResult {
+        ORDERED,
+        EMPTY_CART,
+        NOT_ENOUGH_MONEY,
+        NOT_FOR_SALE
+    }
+
+    /** Price of everything in the cart. */
+    public int total(Cart cart) {
+        return cart.lines().entrySet().stream()
+                .mapToInt(line -> boxPrice(line.getKey()) * line.getValue())
+                .sum();
+    }
+
+    /**
+     * Buys everything in the cart in one payment, or nothing if the money doesn't cover all of
+     * it. On success every box is on its way and the cart is emptied.
+     */
+    public CheckoutResult checkout(Cart cart, long currentTick) {
+        if (cart.isEmpty()) {
+            return CheckoutResult.EMPTY_CART;
+        }
+        if (cart.lines().keySet().stream().anyMatch(type -> !sells(type))) {
+            return CheckoutResult.NOT_FOR_SALE;
+        }
+        if (!wallet.trySpend(total(cart))) {
+            return CheckoutResult.NOT_ENOUGH_MONEY;
+        }
+        cart.lines().forEach((type, boxes) -> {
+            for (int i = 0; i < boxes; i++) {
+                pending.add(new Delivery(new Box(boxIds.next(), type, Box.STANDARD_SIZE),
+                        currentTick + DELIVERY_TICKS));
+            }
+        });
+        cart.clear();
+        return CheckoutResult.ORDERED;
+    }
+
     /** Delivers every box whose time has come, in the order they were ordered. */
     public void tick(long currentTick) {
         Iterator<Delivery> it = pending.iterator();

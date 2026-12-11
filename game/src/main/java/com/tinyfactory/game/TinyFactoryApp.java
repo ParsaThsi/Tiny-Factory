@@ -344,7 +344,12 @@ public class TinyFactoryApp extends SimpleApplication {
                 session.order("hinge");
                 session.order("rubber_pad");
             }
-            case "computer" -> orderComputer.open();
+            case "computer" -> {
+                for (String part : new String[] {"stand_base", "hinge", "hinge", "rubber_pad"}) {
+                    orderComputer.cart().add(session.data().item(part));
+                }
+                orderComputer.open();
+            }
             case "assembly" -> {
                 // Stock the bench and the assembler, build two phone stands, put a third
                 // half-way together and step up to the bench.

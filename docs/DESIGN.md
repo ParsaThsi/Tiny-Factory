@@ -51,7 +51,7 @@ Everything is based on **looking at something and pressing E**, with a short pro
 
 | Object | Unlock | What it does |
 |---|---|---|
-| **Order Computer** | Start | Buy parts and machines; view and accept contracts |
+| **Order Computer** | Start | A shopping-website style screen, used with the mouse: - / + to set how many boxes of each part, a cart with the total, and Checkout (all or nothing). Later also machines and contracts |
 | **Loading Door** | Start | Ordered boxes appear here after a short delay (10–20 s) |
 | **Box** | — | Holds 10 of one item. Carry one at a time. Press E on a station to unload into it; leftovers stay in the box. Empty boxes go in the bin |
 | **Workstation** | Start | Manual assembly (section 6). Has a part tray for each part of the selected product |
@@ -225,3 +225,4 @@ Levels unlock *what you can buy*. Money is still needed to buy it.
 
 - Final game name (check Steam for conflicts before making a store page)
 - Whether some contracts should span several days
+- **Theme for the products** (the drag-and-drop assembly works for any of them). Ideas so far: assembling RAM sticks, with running jokes about RAM prices; or a factory that secretly makes magical weapons. Items are all in JSON, so this can be decided late
