@@ -1,18 +1,24 @@
 [
-  { "id": "print_casing",       "machine": "printer",      "inputs": { "plastic_filament": 1 },                             "output": "plastic_casing", "seconds": 4 },
-  { "id": "print_gear",         "machine": "printer",      "inputs": { "plastic_filament": 1 },                             "output": "gear",           "seconds": 4 },
-  { "id": "print_phone_stand",  "machine": "printer",      "inputs": { "plastic_filament": 1 },                             "output": "phone_stand",    "seconds": 4 },
+  { "id": "assemble_phone_stand", "machine": "assembler_t1", "main": "stand_base",     "inputs": { "stand_base": 1, "hinge": 1, "rubber_pad": 1 },                         "output": "phone_stand",    "seconds": 12 },
+  { "id": "assemble_remote",      "machine": "assembler_t1", "main": "plastic_casing", "inputs": { "plastic_casing": 1, "circuit_board": 1, "battery": 1 },               "output": "remote_control", "seconds": 12 },
+  { "id": "assemble_desk_fan",    "machine": "assembler_t1", "main": "plastic_casing", "inputs": { "plastic_casing": 1, "motor": 1, "fan_blades": 1 },                    "output": "desk_fan",       "seconds": 12 },
+  { "id": "assemble_desk_lamp",   "machine": "assembler_t1", "main": "metal_frame",    "inputs": { "metal_frame": 1, "led": 1, "circuit_board": 1 },                      "output": "desk_lamp",      "seconds": 12 },
+  { "id": "assemble_rc_car",      "machine": "assembler_t1", "main": "car_chassis",    "inputs": { "car_chassis": 1, "motor": 1, "battery": 1, "circuit_board": 1 },      "output": "rc_car",         "seconds": 15 },
+  { "id": "assemble_power_drill", "machine": "assembler_t1", "main": "metal_frame",    "inputs": { "metal_frame": 1, "motor": 1, "battery": 1, "gear": 1 },               "output": "power_drill",    "seconds": 15 },
 
-  { "id": "pro_casing",         "machine": "printer_pro",  "inputs": { "plastic_filament": 1 },                             "output": "plastic_casing", "seconds": 4 },
-  { "id": "pro_gear",           "machine": "printer_pro",  "inputs": { "plastic_filament": 1 },                             "output": "gear",           "seconds": 4 },
-  { "id": "pro_phone_stand",    "machine": "printer_pro",  "inputs": { "plastic_filament": 1 },                             "output": "phone_stand",    "seconds": 4 },
+  { "id": "t2_phone_stand",       "machine": "assembler_t2", "main": "stand_base",     "inputs": { "stand_base": 1, "hinge": 1, "rubber_pad": 1 },                         "output": "phone_stand",    "seconds": 12 },
+  { "id": "t2_remote",            "machine": "assembler_t2", "main": "plastic_casing", "inputs": { "plastic_casing": 1, "circuit_board": 1, "battery": 1 },               "output": "remote_control", "seconds": 12 },
+  { "id": "t2_desk_fan",          "machine": "assembler_t2", "main": "plastic_casing", "inputs": { "plastic_casing": 1, "motor": 1, "fan_blades": 1 },                    "output": "desk_fan",       "seconds": 12 },
+  { "id": "t2_desk_lamp",         "machine": "assembler_t2", "main": "metal_frame",    "inputs": { "metal_frame": 1, "led": 1, "circuit_board": 1 },                      "output": "desk_lamp",      "seconds": 12 },
+  { "id": "t2_rc_car",            "machine": "assembler_t2", "main": "car_chassis",    "inputs": { "car_chassis": 1, "motor": 1, "battery": 1, "circuit_board": 1 },      "output": "rc_car",         "seconds": 15 },
+  { "id": "t2_power_drill",       "machine": "assembler_t2", "main": "metal_frame",    "inputs": { "metal_frame": 1, "motor": 1, "battery": 1, "gear": 1 },               "output": "power_drill",    "seconds": 15 },
 
-  { "id": "press_frame",        "machine": "press",        "inputs": { "steel_sheet": 1 },                                  "output": "metal_frame",    "seconds": 3 },
+  { "id": "print_casing",         "machine": "printer",      "inputs": { "plastic_filament": 1 }, "output": "plastic_casing", "seconds": 4 },
+  { "id": "print_stand_base",     "machine": "printer",      "inputs": { "plastic_filament": 1 }, "output": "stand_base",     "seconds": 4 },
+  { "id": "print_hinge",          "machine": "printer",      "inputs": { "plastic_filament": 1 }, "output": "hinge",          "seconds": 3 },
+  { "id": "print_fan_blades",     "machine": "printer",      "inputs": { "plastic_filament": 1 }, "output": "fan_blades",     "seconds": 4 },
+  { "id": "print_gear",           "machine": "printer",      "inputs": { "plastic_filament": 1 }, "output": "gear",           "seconds": 4 },
+  { "id": "print_car_chassis",    "machine": "printer",      "inputs": { "plastic_filament": 1 }, "output": "car_chassis",    "seconds": 5 },
 
-  { "id": "assemble_motor",     "machine": "assembler",    "inputs": { "gear": 1, "copper_wire": 1 },                       "output": "motor",          "seconds": 5 },
-  { "id": "assemble_remote",    "machine": "assembler",    "inputs": { "plastic_casing": 1, "circuit_board": 1 },           "output": "remote_control", "seconds": 5 },
-  { "id": "assemble_desk_fan",  "machine": "assembler",    "inputs": { "motor": 1, "plastic_casing": 1 },                   "output": "desk_fan",       "seconds": 5 },
-
-  { "id": "assemble_drill",     "machine": "assembler_xl", "inputs": { "motor": 1, "metal_frame": 1, "battery": 1 },        "output": "power_drill",    "seconds": 5 },
-  { "id": "assemble_rc_car",    "machine": "assembler_xl", "inputs": { "motor": 1, "plastic_casing": 1, "battery": 1 },     "output": "rc_car",         "seconds": 5 }
+  { "id": "press_frame",          "machine": "press",        "inputs": { "steel_sheet": 1 },      "output": "metal_frame",    "seconds": 3 }
 ]

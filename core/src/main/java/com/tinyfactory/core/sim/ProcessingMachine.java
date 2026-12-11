@@ -1,5 +1,6 @@
 package com.tinyfactory.core.sim;
 
+import com.tinyfactory.core.data.ItemType;
 import com.tinyfactory.core.data.MachineSpec;
 import com.tinyfactory.core.data.Recipe;
 
@@ -13,9 +14,10 @@ import java.util.Map;
  * with different data. Items come in through any side except the front, collect in an input
  * buffer, get processed, wait in an output buffer and leave through the front.
  */
-public class ProcessingMachine extends Building {
+public class ProcessingMachine extends Building implements Restockable {
 
-    public static final int INPUT_CAPACITY = 5;
+    /** Per input item; one box (10) fills a slot. */
+    public static final int INPUT_CAPACITY = 10;
     public static final int OUTPUT_CAPACITY = 5;
 
     private Recipe recipe;
@@ -52,19 +54,31 @@ public class ProcessingMachine extends Building {
 
     @Override
     public boolean accept(Item item, Direction fromSide) {
-        if (fromSide == facing() || recipe == null) {
+        if (fromSide == facing()) {
             return false;
         }
-        String id = item.type().id();
-        Integer needed = recipe.inputs().get(id);
+        return restock(item.type(), 1) == 1;
+    }
+
+    @Override
+    public int spaceFor(ItemType type) {
+        if (recipe == null) {
+            return 0;
+        }
+        Integer needed = recipe.inputs().get(type.id());
         if (needed == null) {
-            return false; // not an ingredient of the current recipe
+            return 0; // not an ingredient of the current recipe
         }
-        if (inputs.getOrDefault(id, 0) >= Math.max(INPUT_CAPACITY, needed)) {
-            return false;
+        return Math.max(0, Math.max(INPUT_CAPACITY, needed) - inputs.getOrDefault(type.id(), 0));
+    }
+
+    @Override
+    public int restock(ItemType type, int count) {
+        int taken = Math.min(count, spaceFor(type));
+        if (taken > 0) {
+            inputs.merge(type.id(), taken, Integer::sum);
         }
-        inputs.merge(id, 1, Integer::sum);
-        return true;
+        return taken;
     }
 
     @Override

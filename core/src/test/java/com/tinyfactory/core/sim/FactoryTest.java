@@ -49,7 +49,7 @@ class FactoryTest {
     void hopperReleasesOneItemPerSecondUntilEmpty() {
         InputHopper hopper = place(factory, "hopper", 0, 0, Direction.EAST, InputHopper.class);
         ShippingDock dock = place(factory, "dock", 1, 0, Direction.EAST, ShippingDock.class);
-        hopper.addStock(DATA.item("steel_sheet"), 3);
+        hopper.restock(DATA.item("steel_sheet"), 3);
 
         factory.tick(10 * Factory.TICKS_PER_SECOND);
 
@@ -59,39 +59,49 @@ class FactoryTest {
     }
 
     @Test
-    void fullPhoneStandLineShipsProducts() {
+    void hopperHoldsFiveBoxes() {
+        InputHopper hopper = place(factory, "hopper", 0, 0, Direction.EAST, InputHopper.class);
+
+        assertEquals(InputHopper.CAPACITY, hopper.restock(DATA.item("gear"), 80));
+        assertEquals(0, hopper.spaceFor(DATA.item("gear")));
+    }
+
+    @Test
+    void fullGearPrintingLineShipsParts() {
         // hopper -> belt -> belt -> printer -> belt -> belt -> dock
         InputHopper hopper = place(factory, "hopper", 0, 0, Direction.EAST, InputHopper.class);
         place(factory, "belt", 1, 0, Direction.EAST, ConveyorBelt.class);
         place(factory, "belt", 2, 0, Direction.EAST, ConveyorBelt.class);
         ProcessingMachine printer = place(factory, "printer", 3, 0, Direction.EAST, ProcessingMachine.class);
-        printer.setRecipe(DATA.recipe("print_phone_stand"));
+        printer.setRecipe(DATA.recipe("print_gear"));
         place(factory, "belt", 4, 0, Direction.EAST, ConveyorBelt.class);
         place(factory, "belt", 5, 0, Direction.EAST, ConveyorBelt.class);
         ShippingDock dock = place(factory, "dock", 6, 0, Direction.EAST, ShippingDock.class);
-        hopper.addStock(DATA.item("plastic_filament"), 10);
+        hopper.restock(DATA.item("plastic_filament"), 10);
 
         factory.tick(60 * Factory.TICKS_PER_SECOND);
 
-        assertEquals(10, dock.shippedCount("phone_stand"));
+        assertEquals(10, dock.shippedCount("gear"));
         assertEquals(0, dock.shippedCount("plastic_filament"));
     }
 
     @Test
-    void twoInputAssemblyLineMakesMotors() {
-        // gears come in from the west, copper wire from the north
-        InputHopper gears = place(factory, "hopper", 0, 1, Direction.EAST, InputHopper.class);
+    void threeInputAssemblyLineMakesRemotes() {
+        // casings come in from the west on a belt, circuit boards from the north, batteries from the south
+        InputHopper casings = place(factory, "hopper", 0, 1, Direction.EAST, InputHopper.class);
         place(factory, "belt", 1, 1, Direction.EAST, ConveyorBelt.class);
-        ProcessingMachine assembler = place(factory, "assembler", 2, 1, Direction.EAST, ProcessingMachine.class);
-        assembler.setRecipe(DATA.recipe("assemble_motor"));
-        InputHopper copper = place(factory, "hopper", 2, 0, Direction.SOUTH, InputHopper.class);
+        ProcessingMachine assembler = place(factory, "assembler_t1", 2, 1, Direction.EAST, ProcessingMachine.class);
+        assembler.setRecipe(DATA.recipe("assemble_remote"));
+        InputHopper boards = place(factory, "hopper", 2, 0, Direction.SOUTH, InputHopper.class);
+        InputHopper batteries = place(factory, "hopper", 2, 2, Direction.NORTH, InputHopper.class);
         ShippingDock dock = place(factory, "dock", 3, 1, Direction.EAST, ShippingDock.class);
-        gears.addStock(DATA.item("gear"), 3);
-        copper.addStock(DATA.item("copper_wire"), 3);
+        casings.restock(DATA.item("plastic_casing"), 3);
+        boards.restock(DATA.item("circuit_board"), 3);
+        batteries.restock(DATA.item("battery"), 3);
 
-        factory.tick(30 * Factory.TICKS_PER_SECOND);
+        factory.tick(60 * Factory.TICKS_PER_SECOND);
 
-        assertEquals(3, dock.shippedCount("motor"));
+        assertEquals(3, dock.shippedCount("remote_control"));
     }
 
     @Test
@@ -125,7 +135,7 @@ class FactoryTest {
         InputHopper hopper = place(f, "hopper", 0, 0, Direction.EAST, InputHopper.class);
         place(f, "printer", 1, 0, Direction.EAST, ProcessingMachine.class);
         ShippingDock dock = place(f, "dock", 2, 0, Direction.EAST, ShippingDock.class);
-        hopper.addStock(DATA.item("plastic_filament"), 50);
+        hopper.restock(DATA.item("plastic_filament"), 50);
         f.tick(37 * Factory.TICKS_PER_SECOND);
         return dock.totalShipped();
     }

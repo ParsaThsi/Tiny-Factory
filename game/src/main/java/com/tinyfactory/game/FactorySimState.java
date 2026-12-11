@@ -2,10 +2,11 @@ package com.tinyfactory.game;
 
 import com.jme3.app.Application;
 import com.jme3.app.state.BaseAppState;
+import com.tinyfactory.core.GameSession;
 import com.tinyfactory.core.sim.Factory;
 
 /**
- * Runs the simulation at a fixed 20 ticks per second, whatever the frame rate.
+ * Runs the game session at a fixed 20 ticks per second, whatever the frame rate.
  *
  * <p>Each frame adds the frame time to an accumulator and runs as many whole ticks as fit.
  * The leftover fraction tells the view how far to blend between the last two ticks.
@@ -16,12 +17,12 @@ public class FactorySimState extends BaseAppState {
     /** After a long freeze, skip ahead instead of running hundreds of ticks in one frame. */
     private static final int MAX_STEPS_PER_FRAME = 5;
 
-    private final Factory factory;
+    private final GameSession session;
     private final FactoryView view;
     private float accumulator;
 
-    public FactorySimState(Factory factory, FactoryView view) {
-        this.factory = factory;
+    public FactorySimState(GameSession session, FactoryView view) {
+        this.session = session;
         this.view = view;
     }
 
@@ -30,7 +31,7 @@ public class FactorySimState extends BaseAppState {
         accumulator += tpf;
         int steps = 0;
         while (accumulator >= STEP && steps < MAX_STEPS_PER_FRAME) {
-            factory.tick();
+            session.tick();
             view.captureTick();
             accumulator -= STEP;
             steps++;

@@ -10,7 +10,10 @@ import java.util.Map;
  * Holds delivered materials and feeds them onto the tile in front, one at a time.
  * At speed 1.0 it releases one item per second. Belts can't feed into a hopper.
  */
-public class InputHopper extends Building {
+public class InputHopper extends Building implements Restockable {
+
+    /** Five boxes' worth. */
+    public static final int CAPACITY = 50;
 
     private final Map<ItemType, Integer> stock = new LinkedHashMap<>();
     private final int emitInterval;
@@ -22,12 +25,26 @@ public class InputHopper extends Building {
         this.emitInterval = Math.max(1, Math.round(Factory.TICKS_PER_SECOND / spec.speed()));
     }
 
-    /** Adds materials, e.g. when the player empties a delivery crate into the hopper. */
+    /** Adds materials, ignoring the capacity limit. Used for test setups. */
     public void addStock(ItemType type, int count) {
         if (count <= 0) {
             throw new IllegalArgumentException("count must be positive: " + count);
         }
         stock.merge(type, count, Integer::sum);
+    }
+
+    @Override
+    public int spaceFor(ItemType type) {
+        return Math.max(0, CAPACITY - totalStock());
+    }
+
+    @Override
+    public int restock(ItemType type, int count) {
+        int taken = Math.min(count, spaceFor(type));
+        if (taken > 0) {
+            stock.merge(type, taken, Integer::sum);
+        }
+        return taken;
     }
 
     public int stockOf(ItemType type) {

@@ -5,50 +5,62 @@ import com.jme3.app.StatsAppState;
 import com.jme3.app.state.ScreenshotAppState;
 import com.jme3.audio.AudioListenerState;
 import com.jme3.font.BitmapText;
+import com.jme3.input.KeyInput;
+import com.jme3.input.controls.ActionListener;
+import com.jme3.input.controls.KeyTrigger;
 import com.jme3.light.AmbientLight;
 import com.jme3.light.DirectionalLight;
 import com.jme3.math.ColorRGBA;
 import com.jme3.math.FastMath;
 import com.jme3.math.Vector3f;
 import com.jme3.renderer.queue.RenderQueue.ShadowMode;
+import com.jme3.scene.Node;
 import com.jme3.shadow.DirectionalLightShadowRenderer;
 import com.jme3.shadow.EdgeFilteringMode;
 import com.jme3.system.AppSettings;
 import com.tinyfactory.core.FactoryGrid;
+import com.tinyfactory.core.GameSession;
 import com.tinyfactory.core.Vec2;
 import com.tinyfactory.core.data.GameData;
-import com.tinyfactory.core.sim.Building;
+import com.tinyfactory.core.logistics.Supplier;
 import com.tinyfactory.core.sim.Direction;
 import com.tinyfactory.core.sim.Factory;
 import com.tinyfactory.core.sim.FactoryListener;
 import com.tinyfactory.core.sim.GridPos;
-import com.tinyfactory.core.sim.InputHopper;
 import com.tinyfactory.core.sim.Item;
-import com.tinyfactory.core.sim.ProcessingMachine;
 import com.tinyfactory.core.sim.ShippingDock;
+import com.tinyfactory.game.interact.Hands;
+import com.tinyfactory.game.interact.Interactable;
+import com.tinyfactory.game.interact.Interactables;
+import com.tinyfactory.game.interact.InteractionState;
+import com.tinyfactory.game.interact.MachineInteractable;
+import com.tinyfactory.game.interact.WorldBoxes;
+import com.tinyfactory.game.ui.OrderComputerState;
 
 import java.io.File;
 
 /**
- * Entry point. Milestone M2: the factory room now runs the simulation, with two
- * hard-coded demo production lines until build mode arrives in M3.
+ * Entry point. Milestone M3: order parts at the computer, carry the delivered boxes and
+ * restock a machine with them.
  *
- * <p>Controls: WASD move, Shift sprint, mouse look, Esc quit.
+ * <p>Controls: WASD move, Shift sprint, mouse look, E interact, Q put down, Esc quit.
  *
- * <p>Run with {@code -Dtf.screenshot=<folder>} to save one screenshot after start-up and exit
- * (used to check the scene without a person at the keyboard). {@code -Dtf.screenshotAt=<seconds>}
- * picks when. Player input is off in this mode so the view is always the spawn view.
+ * <p>Screenshot mode: {@code -Dtf.screenshot=<folder>} saves one screenshot and exits;
+ * {@code -Dtf.screenshotAt=<seconds>} picks when, {@code -Dtf.yaw} / {@code -Dtf.pitch} (degrees)
+ * aim the camera. Player movement is off in this mode.
+ * {@code -Dtf.demo=boxes} orders three boxes at start; {@code -Dtf.demo=computer} opens the
+ * order computer.
  */
 public class TinyFactoryApp extends SimpleApplication {
 
-    /** Seconds of game time before the screenshot is taken. */
     private static final float SCREENSHOT_AT = Float.parseFloat(System.getProperty("tf.screenshotAt", "7"));
+    private static final String ESCAPE = "App_Escape";
 
-    private GameData data;
-    private Factory factory;
-    private BitmapText shippedText;
+    private GameSession session;
+    private OrderComputerState orderComputer;
+    private BitmapText hud;
+    private String shownHud = "";
     private int shippedTotal;
-    private int shownShipped = -1;
 
     private ScreenshotAppState screenshots;
     private float elapsed;
@@ -79,73 +91,119 @@ public class TinyFactoryApp extends SimpleApplication {
 
         FactoryGrid grid = new FactoryGrid(10, 8); // Garage Unit size from the design doc
         WorldCoords coords = new WorldCoords(grid);
-        data = GameData.loadDefault();
-        factory = new Factory(data, grid);
+        GameData data = GameData.loadDefault();
+        session = new GameSession(data, grid);
 
         viewPort.setBackgroundColor(new ColorRGBA(0.55f, 0.70f, 0.85f, 1f));
         cam.setFrustumPerspective(70f, (float) cam.getWidth() / cam.getHeight(), 0.05f, 200f);
 
-        rootNode.attachChild(new FactoryScene(assetManager, grid, coords).buildBuilding());
+        // Everything the player can aim at lives under "world". The held box and the
+        // floor grid lines live outside it so raycasts skip them.
+        Node world = new Node("World");
+        rootNode.attachChild(world);
+        FactoryScene scene = new FactoryScene(assetManager, grid, coords);
+        world.attachChild(scene.buildBuilding());
+        rootNode.attachChild(scene.gridLines());
 
-        FactoryView view = new FactoryView(assetManager, factory, coords);
-        rootNode.attachChild(view.root());
-        factory.addListener(view);
-        factory.addListener(new FactoryListener() {
+        Interactables interactables = new Interactables();
+        Hands hands = new Hands(rootNode);
+        WorldBoxes boxes = new WorldBoxes(assetManager, grid, coords, interactables);
+        world.attachChild(boxes.root());
+        session.supplier().onDelivery(boxes::spawnDelivered);
+
+        // Spawn just inside the loading door, facing into the factory (towards -Z).
+        Vec2 spawn = new Vec2(grid.width() / 2f, grid.depth() - 0.6f);
+        PlayerControlState player = new PlayerControlState(grid, coords, spawn, FastMath.PI);
+        stateManager.attach(player);
+
+        InteractionState interaction = new InteractionState(world, interactables, hands, boxes, player, grid);
+        stateManager.attach(interaction);
+        orderComputer = new OrderComputerState(session, player, interaction);
+        stateManager.attach(orderComputer);
+
+        FactoryView view = new FactoryView(assetManager, session.factory(), coords, interactables,
+                building -> new MachineInteractable(building, data, interaction::toast));
+        world.attachChild(view.root());
+        session.factory().addListener(view);
+        session.factory().addListener(new FactoryListener() {
             @Override
             public void itemShipped(Item item, ShippingDock dock) {
                 shippedTotal++;
             }
         });
-        buildDemoLines();
-        stateManager.attach(new FactorySimState(factory, view));
+
+        addProps(scene, world, grid, interactables, interaction);
+        addStarterMachines();
+        stateManager.attach(new FactorySimState(session, view));
 
         addLights();
         addHud();
-
-        // Spawn just inside the loading door, facing into the factory (towards -Z).
-        Vec2 spawn = new Vec2(grid.width() / 2f, grid.depth() - 1f);
-        PlayerControlState player = new PlayerControlState(grid, coords, spawn, FastMath.PI);
-        stateManager.attach(player);
+        setUpEscapeKey();
 
         if (setUpScreenshotMode()) {
             player.setEnabled(false); // keep the spawn view; ignore the real mouse
+            float yawDeg = Float.parseFloat(System.getProperty("tf.yaw", "180"));
+            float pitchDeg = Float.parseFloat(System.getProperty("tf.pitch", "0"));
+            player.setLook(yawDeg * FastMath.DEG_TO_RAD, pitchDeg * FastMath.DEG_TO_RAD);
+            runDemo(System.getProperty("tf.demo", ""));
         }
     }
 
-    /**
-     * Two fixed lines to show the simulation working. Build mode (M3) replaces this.
-     * Row 3: filament -> 3D printer -> phone stands.
-     * Row 1: gears + copper wire -> assembler -> motors.
-     */
-    private void buildDemoLines() {
-        InputHopper filament = (InputHopper) place("hopper", 1, 3, Direction.EAST);
-        filament.addStock(data.item("plastic_filament"), 500);
-        place("belt", 2, 3, Direction.EAST);
-        place("belt", 3, 3, Direction.EAST);
-        ProcessingMachine printer = (ProcessingMachine) place("printer", 4, 3, Direction.EAST);
-        printer.setRecipe(data.recipe("print_phone_stand"));
-        place("belt", 5, 3, Direction.EAST);
-        place("belt", 6, 3, Direction.EAST);
-        place("belt", 7, 3, Direction.EAST);
-        place("dock", 8, 3, Direction.EAST);
+    /** The order computer against the left wall and a trash bin on the right. */
+    private void addProps(FactoryScene scene, Node world, FactoryGrid grid,
+                          Interactables interactables, InteractionState interaction) {
+        int computerX = 0;
+        int computerZ = 5;
+        grid.place(computerX, computerZ);
+        Node computer = scene.orderComputer(computerX, computerZ);
+        world.attachChild(computer);
+        interactables.register(computer, new Interactable() {
+            @Override
+            public String prompt(Hands hands) {
+                return "E  Use order computer";
+            }
 
-        InputHopper gears = (InputHopper) place("hopper", 1, 1, Direction.EAST);
-        gears.addStock(data.item("gear"), 500);
-        place("belt", 2, 1, Direction.EAST);
-        place("belt", 3, 1, Direction.EAST);
-        ProcessingMachine assembler = (ProcessingMachine) place("assembler", 4, 1, Direction.EAST);
-        assembler.setRecipe(data.recipe("assemble_motor"));
-        InputHopper copper = (InputHopper) place("hopper", 4, 0, Direction.SOUTH);
-        copper.addStock(data.item("copper_wire"), 500);
-        place("belt", 5, 1, Direction.EAST);
-        place("belt", 6, 1, Direction.EAST);
-        place("belt", 7, 1, Direction.EAST);
-        place("dock", 8, 1, Direction.EAST);
+            @Override
+            public void interact(Hands hands) {
+                orderComputer.open();
+            }
+        });
+
+        int binX = grid.width() - 1;
+        int binZ = 6;
+        grid.place(binX, binZ);
+        Node bin = scene.trashBin(binX, binZ);
+        world.attachChild(bin);
+        interactables.register(bin, new Interactable() {
+            @Override
+            public String prompt(Hands hands) {
+                if (hands.isEmpty()) {
+                    return "Trash bin";
+                }
+                String what = hands.held().box().describe();
+                return hands.held().box().isEmpty()
+                        ? "E  Throw away " + what
+                        : "E  Throw away " + what + "  (the parts are lost!)";
+            }
+
+            @Override
+            public void interact(Hands hands) {
+                if (!hands.isEmpty()) {
+                    hands.release();
+                    interaction.toast("Box thrown away");
+                }
+            }
+        });
     }
 
-    private Building place(String machineId, int x, int z, Direction facing) {
-        return factory.place(machineId, new GridPos(x, z), facing)
-                .orElseThrow(() -> new IllegalStateException("Demo line overlaps at " + x + "," + z));
+    /**
+     * Until buying machines arrives (M6), the factory starts with one Assembler T1 making
+     * phone stands, feeding straight into a shipping dock.
+     */
+    private void addStarterMachines() {
+        Factory factory = session.factory();
+        factory.place("assembler_t1", new GridPos(4, 2), Direction.EAST).orElseThrow();
+        factory.place("dock", new GridPos(5, 2), Direction.EAST).orElseThrow();
     }
 
     private void addLights() {
@@ -176,16 +234,63 @@ public class TinyFactoryApp extends SimpleApplication {
                 0);
         guiNode.attachChild(crosshair);
 
-        shippedText = new BitmapText(guiFont);
-        shippedText.setSize(guiFont.getCharSet().getRenderedSize() * 1.3f);
-        shippedText.setLocalTranslation(12, cam.getHeight() - 12, 0);
-        guiNode.attachChild(shippedText);
+        hud = new BitmapText(guiFont);
+        hud.setSize(guiFont.getCharSet().getRenderedSize() * 1.2f);
+        hud.setLocalTranslation(12, cam.getHeight() - 12, 0);
+        guiNode.attachChild(hud);
 
         BitmapText hint = new BitmapText(guiFont);
-        hint.setText("WASD move   Shift sprint   Mouse look   Esc quit");
+        hint.setText("WASD move   Shift sprint   Mouse look   E interact   Q put down   Esc quit");
         hint.setColor(new ColorRGBA(1f, 1f, 1f, 0.8f));
         hint.setLocalTranslation(12, hint.getLineHeight() + 8, 0);
         guiNode.attachChild(hint);
+    }
+
+    private void updateHud() {
+        Supplier supplier = session.supplier();
+        StringBuilder text = new StringBuilder()
+                .append("Money: $").append(session.wallet().balance())
+                .append("\nShipped: ").append(shippedTotal);
+        int pending = supplier.pendingCount();
+        if (pending > 0) {
+            long ticks = supplier.ticksUntilNextDelivery(session.factory().currentTick());
+            text.append("\nDeliveries on the way: ").append(pending)
+                    .append(" (next in ").append((ticks + Factory.TICKS_PER_SECOND - 1) / Factory.TICKS_PER_SECOND)
+                    .append(" s)");
+        }
+        String value = text.toString();
+        if (!value.equals(shownHud)) {
+            hud.setText(value);
+            shownHud = value;
+        }
+    }
+
+    /** Esc closes the order computer if it's open, otherwise quits (a pause menu comes later). */
+    private void setUpEscapeKey() {
+        inputManager.deleteMapping(INPUT_MAPPING_EXIT);
+        inputManager.addMapping(ESCAPE, new KeyTrigger(KeyInput.KEY_ESCAPE));
+        inputManager.addListener((ActionListener) (name, isPressed, tpf) -> {
+            if (!isPressed) {
+                return;
+            }
+            if (orderComputer.isEnabled()) {
+                orderComputer.close();
+            } else {
+                stop();
+            }
+        }, ESCAPE);
+    }
+
+    private void runDemo(String demo) {
+        switch (demo) {
+            case "boxes" -> {
+                session.order("stand_base");
+                session.order("hinge");
+                session.order("rubber_pad");
+            }
+            case "computer" -> orderComputer.open();
+            default -> { }
+        }
     }
 
     /** Returns true if the game was started in screenshot mode. */
@@ -204,10 +309,7 @@ public class TinyFactoryApp extends SimpleApplication {
 
     @Override
     public void simpleUpdate(float tpf) {
-        if (shippedTotal != shownShipped) {
-            shippedText.setText("Shipped: " + shippedTotal);
-            shownShipped = shippedTotal;
-        }
+        updateHud();
 
         if (screenshots == null) {
             return;

@@ -17,10 +17,13 @@ import com.tinyfactory.core.sim.Factory;
 import com.tinyfactory.core.sim.FactoryListener;
 import com.tinyfactory.core.sim.GridPos;
 import com.tinyfactory.core.sim.MachineState;
+import com.tinyfactory.game.interact.Interactable;
+import com.tinyfactory.game.interact.Interactables;
 
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Draws the simulation. It listens for buildings being placed or removed, and after every
@@ -41,10 +44,9 @@ public class FactoryView implements FactoryListener {
     private static final ColorRGBA SLOT = new ColorRGBA(0.10f, 0.10f, 0.12f, 1f);
     private static final Map<String, ColorRGBA> MACHINE_COLORS = Map.of(
             "printer", new ColorRGBA(0.93f, 0.49f, 0.16f, 1f),
-            "printer_pro", new ColorRGBA(0.95f, 0.30f, 0.10f, 1f),
             "press", new ColorRGBA(0.50f, 0.56f, 0.64f, 1f),
-            "assembler", new ColorRGBA(0.52f, 0.36f, 0.78f, 1f),
-            "assembler_xl", new ColorRGBA(0.40f, 0.25f, 0.65f, 1f));
+            "assembler_t1", new ColorRGBA(0.52f, 0.36f, 0.78f, 1f),
+            "assembler_t2", new ColorRGBA(0.85f, 0.25f, 0.45f, 1f));
     private static final Map<MachineState, ColorRGBA> LIGHT_COLORS = Map.of(
             MachineState.IDLE, new ColorRGBA(1.00f, 0.75f, 0.10f, 1f),
             MachineState.WORKING, new ColorRGBA(0.20f, 0.90f, 0.30f, 1f),
@@ -61,10 +63,20 @@ public class FactoryView implements FactoryListener {
     private final Box itemMesh = new Box(ITEM_HALF, ITEM_HALF, ITEM_HALF);
     private long captureCount;
 
-    public FactoryView(AssetManager assets, Factory factory, WorldCoords coords) {
+    private final Interactables interactables;
+    private final Function<Building, Interactable> interactableFor;
+
+    /**
+     * @param interactables   where machine models get registered so the player can aim at them
+     * @param interactableFor decides what pressing E on a machine does
+     */
+    public FactoryView(AssetManager assets, Factory factory, WorldCoords coords,
+                       Interactables interactables, Function<Building, Interactable> interactableFor) {
         this.assets = assets;
         this.factory = factory;
         this.coords = coords;
+        this.interactables = interactables;
+        this.interactableFor = interactableFor;
     }
 
     public Node root() {
@@ -86,6 +98,7 @@ public class FactoryView implements FactoryListener {
         visual.building = building;
         root.attachChild(visual.node);
         buildings.put(building.pos(), visual);
+        interactables.register(visual.node, interactableFor.apply(building));
     }
 
     @Override
@@ -93,6 +106,7 @@ public class FactoryView implements FactoryListener {
         BuildingVisual visual = buildings.remove(building.pos());
         if (visual != null) {
             visual.node.removeFromParent();
+            interactables.unregister(visual.node);
         }
     }
 

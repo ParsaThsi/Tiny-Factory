@@ -13,32 +13,57 @@ class GameDataTest {
 
     @Test
     void loadsAllJsonFiles() {
-        assertEquals(14, data.items().size());
-        assertEquals(9, data.machines().size());
+        assertEquals(20, data.items().size());
+        assertEquals(8, data.machines().size());
         assertFalse(data.recipes().isEmpty());
-        assertEquals("3D Printer", data.machine("printer").name());
-        assertEquals(ItemCategory.MATERIAL, data.item("plastic_filament").category());
+        assertEquals("Assembler T1", data.machine("assembler_t1").name());
+        assertEquals(ItemCategory.PART, data.item("hinge").category());
     }
 
     @Test
-    void printerHasAllThreePlasticRecipes() {
-        List<String> outputs = data.recipesFor("printer").stream().map(Recipe::output).toList();
-
-        assertEquals(List.of("plastic_casing", "gear", "phone_stand"), outputs);
+    void everyProductCanBeAssembledByT1AndT2() {
+        for (ItemType item : data.items()) {
+            if (item.category() != ItemCategory.PRODUCT) {
+                continue;
+            }
+            assertTrue(data.recipesFor("assembler_t1").stream().anyMatch(r -> r.output().equals(item.id())),
+                    item.id() + " missing on T1");
+            assertTrue(data.recipesFor("assembler_t2").stream().anyMatch(r -> r.output().equals(item.id())),
+                    item.id() + " missing on T2");
+        }
     }
 
     @Test
-    void partsAreReusedAcrossRecipes() {
-        long usesOfCasing = data.recipes().stream()
-                .filter(r -> r.inputs().containsKey("plastic_casing"))
+    void assemblyRecipesHaveAMainComponentAndAttachments() {
+        Recipe fan = data.recipe("assemble_desk_fan");
+
+        assertEquals("plastic_casing", fan.main());
+        assertEquals(List.of("motor", "fan_blades"), fan.attachments());
+        assertTrue(data.recipe("print_gear").attachments().isEmpty(), "printing has no main component");
+    }
+
+    @Test
+    void partsAreReusedAcrossProducts() {
+        long usesOfCircuitBoard = data.recipesFor("assembler_t1").stream()
+                .filter(r -> r.inputs().containsKey("circuit_board"))
                 .count();
 
-        assertTrue(usesOfCasing >= 3, "plastic casing should feed several products");
+        assertTrue(usesOfCircuitBoard >= 3, "circuit boards should feed several products");
+    }
+
+    @Test
+    void everyProductSellsForMoreThanItsParts() {
+        for (Recipe r : data.recipesFor("assembler_t1")) {
+            int partCost = r.inputs().entrySet().stream()
+                    .mapToInt(e -> data.item(e.getKey()).price() * e.getValue())
+                    .sum();
+            assertTrue(data.item(r.output()).price() > partCost, r.id() + " loses money");
+        }
     }
 
     @Test
     void outputCountDefaultsToOne() {
-        assertEquals(1, data.recipe("assemble_motor").outputCount());
+        assertEquals(1, data.recipe("assemble_remote").outputCount());
     }
 
     @Test
@@ -49,9 +74,20 @@ class GameDataTest {
 
     @Test
     void rejectsRecipesThatReferenceMissingItems() {
-        List<ItemType> items = List.of(new ItemType("a", "A", ItemCategory.MATERIAL, 1, "#FFFFFF"));
+        List<ItemType> items = List.of(new ItemType("a", "A", ItemCategory.PART, 1, "#FFFFFF"));
         List<MachineSpec> machines = List.of(new MachineSpec("m", "M", MachineKind.PROCESSOR, 1, 1, 1f));
-        List<Recipe> recipes = List.of(new Recipe("r", "m", Map.of("a", 1), "missing", 1, 1f));
+        List<Recipe> recipes = List.of(new Recipe("r", "m", null, Map.of("a", 1), "missing", 1, 1f));
+
+        assertThrows(IllegalStateException.class, () -> GameData.of(items, machines, recipes));
+    }
+
+    @Test
+    void rejectsAMainComponentThatIsNotAnInput() {
+        List<ItemType> items = List.of(
+                new ItemType("a", "A", ItemCategory.PART, 1, "#FFFFFF"),
+                new ItemType("b", "B", ItemCategory.PRODUCT, 5, "#FFFFFF"));
+        List<MachineSpec> machines = List.of(new MachineSpec("m", "M", MachineKind.PROCESSOR, 1, 1, 1f));
+        List<Recipe> recipes = List.of(new Recipe("r", "m", "b", Map.of("a", 1), "b", 1, 1f));
 
         assertThrows(IllegalStateException.class, () -> GameData.of(items, machines, recipes));
     }

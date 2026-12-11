@@ -50,8 +50,6 @@ public final class FactoryScene {
         floor.setShadowMode(ShadowMode.Receive);
         building.attachChild(floor);
 
-        building.attachChild(gridLines());
-
         // Back and side walls
         building.attachChild(wall("BackWall", 0, -halfD - t / 2, halfW + t, t / 2));
         building.attachChild(wall("LeftWall", -halfW - t / 2, 0, t / 2, halfD));
@@ -82,6 +80,47 @@ public final class FactoryScene {
         return building;
     }
 
+    /**
+     * A desk with the order computer, filling one tile. The screen faces +X (into the room
+     * when the desk stands against the left wall).
+     */
+    public Node orderComputer(int tileX, int tileZ) {
+        Node desk = new Node("OrderComputer");
+        ColorRGBA wood = new ColorRGBA(0.55f, 0.42f, 0.30f, 1f);
+        ColorRGBA dark = new ColorRGBA(0.15f, 0.16f, 0.18f, 1f);
+        desk.attachChild(part("DeskTop", 0.45f, 0.03f, 0.45f, 0, 0.75f, 0, wood));
+        for (float lx : new float[] {-0.4f, 0.4f}) {
+            for (float lz : new float[] {-0.4f, 0.4f}) {
+                desk.attachChild(part("DeskLeg", 0.03f, 0.36f, 0.03f, lx, 0.36f, lz, dark));
+            }
+        }
+        desk.attachChild(part("MonitorStand", 0.04f, 0.08f, 0.04f, -0.25f, 0.86f, 0, dark));
+        desk.attachChild(part("Monitor", 0.03f, 0.2f, 0.32f, -0.25f, 1.12f, 0, dark));
+        Geometry screen = new Geometry("Screen", new Box(0.004f, 0.17f, 0.29f));
+        screen.setMaterial(Materials.unshaded(assets, new ColorRGBA(0.35f, 0.65f, 0.95f, 1f)));
+        screen.setLocalTranslation(-0.215f, 1.12f, 0);
+        desk.attachChild(screen);
+        desk.attachChild(part("Keyboard", 0.08f, 0.01f, 0.22f, 0.05f, 0.79f, 0, dark));
+        desk.setLocalTranslation(coords.tileCenter(tileX, tileZ, 0));
+        return desk;
+    }
+
+    /** A bin for empty boxes, filling one tile. */
+    public Node trashBin(int tileX, int tileZ) {
+        Node bin = new Node("TrashBin");
+        ColorRGBA green = new ColorRGBA(0.18f, 0.38f, 0.25f, 1f);
+        bin.attachChild(part("BinBody", 0.3f, 0.4f, 0.3f, 0, 0.4f, 0, green));
+        bin.attachChild(part("BinRim", 0.33f, 0.03f, 0.33f, 0, 0.82f, 0, green.mult(0.7f)));
+        bin.setLocalTranslation(coords.tileCenter(tileX, tileZ, 0));
+        return bin;
+    }
+
+    private Geometry part(String name, float hx, float hy, float hz, float x, float y, float z, ColorRGBA color) {
+        Geometry geom = box(name, hx, hy, hz, color);
+        geom.setLocalTranslation(x, y, z);
+        return geom;
+    }
+
     private Geometry wall(String name, float x, float z, float halfX, float halfZ) {
         Geometry wall = box(name, halfX, WALL_HEIGHT / 2, halfZ, WALL);
         wall.setLocalTranslation(x, WALL_HEIGHT / 2, z);
@@ -89,8 +128,11 @@ public final class FactoryScene {
         return wall;
     }
 
-    /** Thin lines on the floor marking each 1 m tile, so placement is readable. */
-    private Geometry gridLines() {
+    /**
+     * Thin lines on the floor marking each 1 m tile, so placement is readable.
+     * Kept out of {@link #buildBuilding()} because line meshes can't be hit by raycasts.
+     */
+    public Geometry gridLines() {
         int w = grid.width();
         int d = grid.depth();
         float[] positions = new float[((w + 1) + (d + 1)) * 2 * 3];

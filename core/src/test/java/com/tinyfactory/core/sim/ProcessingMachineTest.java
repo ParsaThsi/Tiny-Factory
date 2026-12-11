@@ -24,8 +24,29 @@ class ProcessingMachineTest {
 
         int ticks = ticksUntil(factory, 200, () -> dock.shippedCount("plastic_casing") == 1);
 
-        int fourSeconds = 4 * Factory.TICKS_PER_SECOND;
-        assertTrue(ticks >= fourSeconds && ticks <= fourSeconds + 2, "took " + ticks + " ticks");
+        assertBetween(4 * Factory.TICKS_PER_SECOND, ticks);
+    }
+
+    @Test
+    void assemblerT1MakesAPhoneStandInTwelveSeconds() {
+        ProcessingMachine assembler = place(factory, "assembler_t1", 0, 0, Direction.EAST, ProcessingMachine.class);
+        ShippingDock dock = place(factory, "dock", 1, 0, Direction.EAST, ShippingDock.class);
+        restockAll(assembler, "stand_base", "hinge", "rubber_pad");
+
+        int ticks = ticksUntil(factory, 400, () -> dock.shippedCount("phone_stand") == 1);
+
+        assertBetween(12 * Factory.TICKS_PER_SECOND, ticks);
+    }
+
+    @Test
+    void assemblerT2IsTwiceAsFast() {
+        ProcessingMachine assembler = place(factory, "assembler_t2", 0, 0, Direction.EAST, ProcessingMachine.class);
+        ShippingDock dock = place(factory, "dock", 1, 0, Direction.EAST, ShippingDock.class);
+        restockAll(assembler, "stand_base", "hinge", "rubber_pad");
+
+        int ticks = ticksUntil(factory, 400, () -> dock.shippedCount("phone_stand") == 1);
+
+        assertBetween(6 * Factory.TICKS_PER_SECOND, ticks);
     }
 
     @Test
@@ -33,6 +54,7 @@ class ProcessingMachineTest {
         ProcessingMachine printer = place(factory, "printer", 0, 0, Direction.EAST, ProcessingMachine.class);
 
         assertFalse(printer.accept(item(factory, "steel_sheet"), Direction.WEST));
+        assertEquals(0, printer.spaceFor(DATA.item("steel_sheet")));
     }
 
     @Test
@@ -54,17 +76,18 @@ class ProcessingMachineTest {
 
     @Test
     void assemblerWaitsUntilItHasEveryInput() {
-        ProcessingMachine assembler = place(factory, "assembler", 0, 0, Direction.EAST, ProcessingMachine.class);
-        assembler.setRecipe(DATA.recipe("assemble_motor"));
+        ProcessingMachine assembler = place(factory, "assembler_t1", 0, 0, Direction.EAST, ProcessingMachine.class);
+        assembler.setRecipe(DATA.recipe("assemble_remote"));
         ShippingDock dock = place(factory, "dock", 1, 0, Direction.EAST, ShippingDock.class);
 
-        assembler.accept(item(factory, "gear"), Direction.WEST);
-        factory.tick(10 * Factory.TICKS_PER_SECOND);
-        assertEquals(0, dock.totalShipped(), "no copper wire yet");
+        assembler.restock(DATA.item("plastic_casing"), 1);
+        assembler.restock(DATA.item("circuit_board"), 1);
+        factory.tick(20 * Factory.TICKS_PER_SECOND);
+        assertEquals(0, dock.totalShipped(), "no battery yet");
         assertEquals(MachineState.IDLE, assembler.state());
 
-        assembler.accept(item(factory, "copper_wire"), Direction.NORTH);
-        ticksUntil(factory, 200, () -> dock.shippedCount("motor") == 1);
+        assembler.restock(DATA.item("battery"), 1);
+        ticksUntil(factory, 400, () -> dock.shippedCount("remote_control") == 1);
     }
 
     @Test
@@ -90,14 +113,22 @@ class ProcessingMachineTest {
     }
 
     @Test
-    void fasterMachineFinishesSooner() {
-        ProcessingMachine pro = place(factory, "printer_pro", 0, 0, Direction.EAST, ProcessingMachine.class);
-        ShippingDock dock = place(factory, "dock", 1, 0, Direction.EAST, ShippingDock.class);
-        pro.accept(item(factory, "plastic_filament"), Direction.WEST);
+    void restockTakesOnlyWhatFits() {
+        ProcessingMachine assembler = place(factory, "assembler_t1", 0, 0, Direction.EAST, ProcessingMachine.class);
 
-        int ticks = ticksUntil(factory, 200, () -> dock.totalShipped() == 1);
+        assertEquals(10, assembler.restock(DATA.item("hinge"), 15));
+        assertEquals(0, assembler.restock(DATA.item("hinge"), 5), "slot is full");
+        assertEquals(0, assembler.restock(DATA.item("battery"), 5), "phone stands don't use batteries");
+        assertEquals(10, assembler.inputCount("hinge"));
+    }
 
-        int twoSeconds = 2 * Factory.TICKS_PER_SECOND;
-        assertTrue(ticks >= twoSeconds && ticks <= twoSeconds + 2, "took " + ticks + " ticks");
+    private static void restockAll(ProcessingMachine machine, String... itemIds) {
+        for (String id : itemIds) {
+            machine.restock(DATA.item(id), 1);
+        }
+    }
+
+    private static void assertBetween(int expected, int actual) {
+        assertTrue(actual >= expected && actual <= expected + 2, "took " + actual + " ticks, expected ~" + expected);
     }
 }

@@ -87,6 +87,9 @@ public final class GameData {
                     throw new IllegalStateException("Recipe " + r.id() + " has a bad input: " + in);
                 }
             }
+            if (r.main() != null && !r.inputs().containsKey(r.main())) {
+                throw new IllegalStateException("Recipe " + r.id() + " main component " + r.main() + " is not an input");
+            }
             if (!items.containsKey(r.output())) {
                 throw new IllegalStateException("Recipe " + r.id() + " outputs unknown item " + r.output());
             }

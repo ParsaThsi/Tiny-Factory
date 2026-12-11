@@ -200,7 +200,7 @@ Levels unlock *what you can buy*. Money is still needed to buy it.
 | M0 | Setup | Maven project builds, window opens | ✅ |
 | M1 | Walk around | Factory room, first-person controls, collision | ✅ |
 | M2 | Simulation core | Data-driven machines, belts and recipes with tests | ✅ |
-| M3 | Interaction and boxes | Look at objects and press E; order computer; boxes arrive at the door; carry, drop and restock | |
+| M3 | Interaction and boxes | Look at objects and press E; order computer; boxes arrive at the door; carry, drop and restock | ✅ |
 | M4 | Workstation and shipping | Manual assembly steps, output box, shipping dock, money | |
 | M5 | Days and contracts | Clock, contracts, day summary, XP, levels, unlocks | |
 | M6 | Automation | Buy and place Assembler T1 with ghost preview; restock it; collect output | |

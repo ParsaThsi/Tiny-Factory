@@ -170,6 +170,25 @@ public class PlayerControlState extends BaseAppState implements ActionListener, 
         cam.setRotation(yawRotation.mult(pitchRotation));
     }
 
+    /** Points the view; pitch in radians, positive looks down. */
+    public void setLook(float newYaw, float newPitch) {
+        this.yaw = newYaw;
+        this.pitch = FastMath.clamp(newPitch, -MAX_PITCH, MAX_PITCH);
+        if (isInitialized()) {
+            applyToCamera();
+        }
+    }
+
+    /** Where the player stands, in grid coordinates. */
+    public Vec2 position() {
+        return position;
+    }
+
+    /** Which way the player faces, in radians (0 = +Z). */
+    public float yaw() {
+        return yaw;
+    }
+
     public void setMouseSensitivity(float sensitivity) {
         this.mouseSensitivity = sensitivity;
     }

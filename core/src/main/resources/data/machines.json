@@ -1,12 +1,10 @@
 [
-  { "id": "hopper",       "name": "Input Hopper",  "kind": "HOPPER",    "tier": 1, "price": 50,   "speed": 1.0 },
-  { "id": "belt",         "name": "Conveyor Belt", "kind": "BELT",      "tier": 1, "price": 5,    "speed": 1.0 },
-  { "id": "printer",      "name": "3D Printer",    "kind": "PROCESSOR", "tier": 1, "price": 200,  "speed": 1.0 },
-  { "id": "press",        "name": "Metal Press",   "kind": "PROCESSOR", "tier": 1, "price": 300,  "speed": 1.0 },
-  { "id": "assembler",    "name": "Assembler",     "kind": "PROCESSOR", "tier": 1, "price": 400,  "speed": 1.0 },
+  { "id": "assembler_t1", "name": "Assembler T1",  "kind": "PROCESSOR", "tier": 1, "price": 400,  "speed": 1.0 },
+  { "id": "assembler_t2", "name": "Assembler T2",  "kind": "PROCESSOR", "tier": 2, "price": 1500, "speed": 2.0 },
   { "id": "dock",         "name": "Shipping Dock", "kind": "DOCK",      "tier": 1, "price": 0,    "speed": 1.0 },
-
-  { "id": "fast_belt",    "name": "Fast Belt",     "kind": "BELT",      "tier": 2, "price": 12,   "speed": 2.0 },
-  { "id": "printer_pro",  "name": "Printer Pro",   "kind": "PROCESSOR", "tier": 2, "price": 900,  "speed": 2.0 },
-  { "id": "assembler_xl", "name": "Assembler XL",  "kind": "PROCESSOR", "tier": 2, "price": 1200, "speed": 1.0 }
+  { "id": "hopper",       "name": "Input Hopper",  "kind": "HOPPER",    "tier": 1, "price": 80,   "speed": 1.0 },
+  { "id": "belt",         "name": "Conveyor Belt", "kind": "BELT",      "tier": 1, "price": 10,   "speed": 1.0 },
+  { "id": "fast_belt",    "name": "Fast Belt",     "kind": "BELT",      "tier": 2, "price": 25,   "speed": 2.0 },
+  { "id": "printer",      "name": "3D Printer",    "kind": "PROCESSOR", "tier": 1, "price": 600,  "speed": 1.0 },
+  { "id": "press",        "name": "Metal Press",   "kind": "PROCESSOR", "tier": 1, "price": 800,  "speed": 1.0 }
 ]
