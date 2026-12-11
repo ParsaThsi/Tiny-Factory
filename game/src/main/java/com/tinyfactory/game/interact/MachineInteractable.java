@@ -43,7 +43,9 @@ public final class MachineInteractable implements Interactable {
                     .append(machine.recipe().inputs().keySet().stream()
                             .map(id -> data.item(id).name() + " " + machine.inputCount(id) + "/"
                                     + ProcessingMachine.INPUT_CAPACITY)
-                            .collect(Collectors.joining("    ")));
+                            .collect(Collectors.joining("    ")))
+                    .append("    Crate ").append(machine.outputCount()).append('/')
+                    .append(ProcessingMachine.OUTPUT_CAPACITY);
         } else if (building instanceof ShippingDock dock) {
             text.append("  -  shipped ").append(dock.totalShipped());
         }
@@ -89,7 +91,7 @@ public final class MachineInteractable implements Interactable {
         return switch (state) {
             case IDLE -> "waiting for parts";
             case WORKING -> "working";
-            case BLOCKED -> "output full";
+            case BLOCKED -> "output crate full";
         };
     }
 }

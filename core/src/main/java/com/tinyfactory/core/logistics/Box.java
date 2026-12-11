@@ -36,6 +36,13 @@ public final class Box {
         return moved;
     }
 
+    /** Empties the box and returns how many items were in it. */
+    public int takeAll() {
+        int taken = count;
+        count = 0;
+        return taken;
+    }
+
     /** How many items the target would take from this box right now. */
     public int unloadableInto(Restockable target) {
         return Math.min(count, target.spaceFor(type));

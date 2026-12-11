@@ -21,15 +21,18 @@ import com.jme3.system.AppSettings;
 import com.tinyfactory.core.FactoryGrid;
 import com.tinyfactory.core.GameSession;
 import com.tinyfactory.core.Vec2;
+import com.tinyfactory.core.assembly.Workstation;
 import com.tinyfactory.core.data.GameData;
+import com.tinyfactory.core.logistics.Box;
 import com.tinyfactory.core.logistics.Supplier;
 import com.tinyfactory.core.sim.Direction;
 import com.tinyfactory.core.sim.Factory;
-import com.tinyfactory.core.sim.FactoryListener;
 import com.tinyfactory.core.sim.GridPos;
-import com.tinyfactory.core.sim.Item;
-import com.tinyfactory.core.sim.ShippingDock;
+import com.tinyfactory.core.sim.Restockable;
+import com.tinyfactory.game.interact.BoxEntity;
+import com.tinyfactory.game.interact.CrateInteractable;
 import com.tinyfactory.game.interact.Hands;
+import com.tinyfactory.game.interact.WorkstationView;
 import com.tinyfactory.game.interact.Interactable;
 import com.tinyfactory.game.interact.Interactables;
 import com.tinyfactory.game.interact.InteractionState;
@@ -38,10 +41,11 @@ import com.tinyfactory.game.interact.WorldBoxes;
 import com.tinyfactory.game.ui.OrderComputerState;
 
 import java.io.File;
+import java.util.function.Consumer;
 
 /**
- * Entry point. Milestone M3: order parts at the computer, carry the delivered boxes and
- * restock a machine with them.
+ * Entry point. Milestone M4: order parts, assemble products by hand at the workstation (or let
+ * the Assembler T1 do it), carry the finished products to the shipping area and get paid.
  *
  * <p>Controls: WASD move, Shift sprint, mouse look, E interact, Q put down, Esc quit.
  *
@@ -49,7 +53,8 @@ import java.io.File;
  * {@code -Dtf.screenshotAt=<seconds>} picks when, {@code -Dtf.yaw} / {@code -Dtf.pitch} (degrees)
  * aim the camera. Player movement is off in this mode.
  * {@code -Dtf.demo=boxes} orders three boxes at start; {@code -Dtf.demo=computer} opens the
- * order computer.
+ * order computer; {@code -Dtf.demo=assembly} stocks the workstation and assembler and keeps the
+ * bench assembling. {@code -Dtf.x} / {@code -Dtf.z} move the camera (grid coordinates).
  */
 public class TinyFactoryApp extends SimpleApplication {
 
@@ -60,7 +65,9 @@ public class TinyFactoryApp extends SimpleApplication {
     private OrderComputerState orderComputer;
     private BitmapText hud;
     private String shownHud = "";
-    private int shippedTotal;
+    private Workstation workstation;
+    private WorkstationView workstationView;
+    private boolean autoAssemble;
 
     private ScreenshotAppState screenshots;
     private float elapsed;
@@ -110,9 +117,13 @@ public class TinyFactoryApp extends SimpleApplication {
         WorldBoxes boxes = new WorldBoxes(assetManager, grid, coords, interactables);
         world.attachChild(boxes.root());
         session.supplier().onDelivery(boxes::spawnDelivered);
+        Consumer<Box> giveToPlayer = box -> hands.hold(new BoxEntity(assetManager, box));
 
         // Spawn just inside the loading door, facing into the factory (towards -Z).
-        Vec2 spawn = new Vec2(grid.width() / 2f, grid.depth() - 0.6f);
+        // Screenshot mode can move the camera with -Dtf.x / -Dtf.z (grid coordinates).
+        Vec2 spawn = new Vec2(
+                Float.parseFloat(System.getProperty("tf.x", String.valueOf(grid.width() / 2f))),
+                Float.parseFloat(System.getProperty("tf.z", String.valueOf(grid.depth() - 0.6f))));
         PlayerControlState player = new PlayerControlState(grid, coords, spawn, FastMath.PI);
         stateManager.attach(player);
 
@@ -122,15 +133,19 @@ public class TinyFactoryApp extends SimpleApplication {
         stateManager.attach(orderComputer);
 
         FactoryView view = new FactoryView(assetManager, session.factory(), coords, interactables,
-                building -> new MachineInteractable(building, data, interaction::toast));
+                building -> new MachineInteractable(building, data, interaction::toast),
+                source -> new CrateInteractable(source, session, giveToPlayer, interaction::toast));
         world.attachChild(view.root());
         session.factory().addListener(view);
-        session.factory().addListener(new FactoryListener() {
-            @Override
-            public void itemShipped(Item item, ShippingDock dock) {
-                shippedTotal++;
-            }
-        });
+
+        // The workstation stands against the back wall on tiles (1,0) and (2,0).
+        workstation = session.addWorkstation();
+        grid.place(1, 0);
+        grid.place(2, 0);
+        workstationView = new WorkstationView(assetManager, session, workstation, interactables,
+                interaction::toast, giveToPlayer);
+        workstationView.place(coords.gridToWorld(2f, 0.5f, 0));
+        world.attachChild(workstationView.node());
 
         addProps(scene, world, grid, interactables, interaction);
         addStarterMachines();
@@ -169,8 +184,45 @@ public class TinyFactoryApp extends SimpleApplication {
             }
         });
 
+        // Shipping area: a pallet on the two tiles in the front-right corner.
+        int shipX = grid.width() - 2;
+        int shipZ = grid.depth() - 1;
+        grid.place(shipX, shipZ);
+        grid.place(shipX + 1, shipZ);
+        Node shippingArea = scene.shippingArea(shipX, shipZ);
+        world.attachChild(shippingArea);
+        interactables.register(shippingArea, new Interactable() {
+            @Override
+            public String prompt(Hands hands) {
+                if (hands.isEmpty()) {
+                    return "Shipping area: bring boxes of finished products here";
+                }
+                Box box = hands.held().box();
+                if (box.isEmpty()) {
+                    return "Shipping area  (this box is empty)";
+                }
+                if (!session.shipping().accepts(box.type())) {
+                    return "Only finished products can be shipped";
+                }
+                return "E  Ship " + box.count() + " " + box.type().name()
+                        + "  (+$" + session.shipping().priceFor(box.type(), box.count()) + ")";
+            }
+
+            @Override
+            public void interact(Hands hands) {
+                if (hands.isEmpty()) {
+                    return;
+                }
+                session.ship(hands.held().box()).ifPresent(shipment -> {
+                    hands.release(); // the box leaves with the shipment
+                    interaction.toast("+$" + shipment.payment() + "  for " + shipment.count()
+                            + " " + shipment.type().name());
+                });
+            }
+        });
+
         int binX = grid.width() - 1;
-        int binZ = 6;
+        int binZ = 5;
         grid.place(binX, binZ);
         Node bin = scene.trashBin(binX, binZ);
         world.attachChild(bin);
@@ -198,12 +250,10 @@ public class TinyFactoryApp extends SimpleApplication {
 
     /**
      * Until buying machines arrives (M6), the factory starts with one Assembler T1 making
-     * phone stands, feeding straight into a shipping dock.
+     * phone stands. Its output crate faces east.
      */
     private void addStarterMachines() {
-        Factory factory = session.factory();
-        factory.place("assembler_t1", new GridPos(4, 2), Direction.EAST).orElseThrow();
-        factory.place("dock", new GridPos(5, 2), Direction.EAST).orElseThrow();
+        session.factory().place("assembler_t1", new GridPos(4, 2), Direction.EAST).orElseThrow();
     }
 
     private void addLights() {
@@ -250,7 +300,7 @@ public class TinyFactoryApp extends SimpleApplication {
         Supplier supplier = session.supplier();
         StringBuilder text = new StringBuilder()
                 .append("Money: $").append(session.wallet().balance())
-                .append("\nShipped: ").append(shippedTotal);
+                .append("\nShipped: ").append(session.shipping().totalShipped());
         int pending = supplier.pendingCount();
         if (pending > 0) {
             long ticks = supplier.ticksUntilNextDelivery(session.factory().currentTick());
@@ -289,6 +339,15 @@ public class TinyFactoryApp extends SimpleApplication {
                 session.order("rubber_pad");
             }
             case "computer" -> orderComputer.open();
+            case "assembly" -> {
+                // Stock the workstation and the assembler so both are busy in the screenshot.
+                for (String part : new String[] {"stand_base", "hinge", "rubber_pad"}) {
+                    workstation.restock(session.data().item(part), 10);
+                    ((Restockable) session.factory().buildingAt(new GridPos(4, 2)).orElseThrow())
+                            .restock(session.data().item(part), 10);
+                }
+                autoAssemble = true;
+            }
             default -> { }
         }
     }
@@ -310,6 +369,10 @@ public class TinyFactoryApp extends SimpleApplication {
     @Override
     public void simpleUpdate(float tpf) {
         updateHud();
+        workstationView.update();
+        if (autoAssemble) {
+            workstation.startStep(); // demo only: presses E at the bench whenever it can
+        }
 
         if (screenshots == null) {
             return;

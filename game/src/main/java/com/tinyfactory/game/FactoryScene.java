@@ -2,6 +2,7 @@ package com.tinyfactory.game;
 
 import com.jme3.asset.AssetManager;
 import com.jme3.math.ColorRGBA;
+import com.jme3.math.FastMath;
 import com.jme3.math.Vector3f;
 import com.jme3.renderer.queue.RenderQueue.ShadowMode;
 import com.jme3.scene.Geometry;
@@ -103,6 +104,48 @@ public final class FactoryScene {
         desk.attachChild(part("Keyboard", 0.08f, 0.01f, 0.22f, 0.05f, 0.79f, 0, dark));
         desk.setLocalTranslation(coords.tileCenter(tileX, tileZ, 0));
         return desk;
+    }
+
+    /**
+     * The shipping area: a pallet two tiles wide (x and x+1) with safety-yellow floor markings
+     * and a green sign on the wall behind it (the +Z side).
+     */
+    public Node shippingArea(int tileX, int tileZ) {
+        Node area = new Node("ShippingArea");
+        ColorRGBA wood = new ColorRGBA(0.70f, 0.55f, 0.35f, 1f);
+        ColorRGBA green = new ColorRGBA(0.20f, 0.62f, 0.35f, 1f);
+        // Pallet: three runners with deck boards on top
+        for (float z : new float[] {-0.35f, 0f, 0.35f}) {
+            area.attachChild(part("PalletRunner", 0.85f, 0.04f, 0.05f, 0, 0.04f, z, wood.mult(0.8f)));
+        }
+        for (int i = 0; i < 7; i++) {
+            float x = -0.78f + i * 0.26f;
+            area.attachChild(part("PalletBoard", 0.1f, 0.012f, 0.42f, x, 0.092f, 0, wood));
+        }
+        // Yellow floor outline
+        float hx = 0.97f;
+        float hz = 0.47f;
+        area.attachChild(part("Line", hx, 0.004f, 0.025f, 0, 0.005f, -hz, SAFETY_YELLOW));
+        area.attachChild(part("Line", hx, 0.004f, 0.025f, 0, 0.005f, hz, SAFETY_YELLOW));
+        area.attachChild(part("Line", 0.025f, 0.004f, hz, -hx, 0.005f, 0, SAFETY_YELLOW));
+        area.attachChild(part("Line", 0.025f, 0.004f, hz, hx, 0.005f, 0, SAFETY_YELLOW));
+        // Sign on the wall: a green board with a white "outbound" arrow
+        area.attachChild(part("Sign", 0.6f, 0.22f, 0.02f, 0, 1.9f, 0.47f, green));
+        // An upward arrow (goods go out) on each side of the sign
+        for (float x : new float[] {-0.35f, 0.35f}) {
+            Geometry shaft = new Geometry("SignArrow", new Box(0.04f, 0.1f, 0.005f));
+            shaft.setMaterial(Materials.unshaded(assets, ColorRGBA.White));
+            shaft.setLocalTranslation(x, 1.85f, 0.445f);
+            area.attachChild(shaft);
+            Geometry head = new Geometry("SignArrowHead", new Box(0.08f, 0.08f, 0.005f));
+            head.setMaterial(Materials.unshaded(assets, ColorRGBA.White));
+            head.setLocalRotation(new com.jme3.math.Quaternion().fromAngleAxis(FastMath.QUARTER_PI, Vector3f.UNIT_Z));
+            head.setLocalTranslation(x, 1.97f, 0.445f);
+            area.attachChild(head);
+        }
+
+        area.setLocalTranslation(coords.tileCenter(tileX, tileZ, 0).addLocal(0.5f, 0, 0));
+        return area;
     }
 
     /** A bin for empty boxes, filling one tile. */

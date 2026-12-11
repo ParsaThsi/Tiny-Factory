@@ -26,10 +26,15 @@ public class Supplier {
     private final Wallet wallet;
     private final List<Delivery> pending = new ArrayList<>();
     private final List<Consumer<Box>> listeners = new ArrayList<>();
-    private long nextBoxId = 1;
+    private final IdSource boxIds;
 
     public Supplier(Wallet wallet) {
+        this(wallet, new IdSource());
+    }
+
+    public Supplier(Wallet wallet, IdSource boxIds) {
         this.wallet = wallet;
+        this.boxIds = boxIds;
     }
 
     /** Products can't be bought; everything else comes in standard boxes. */
@@ -48,7 +53,7 @@ public class Supplier {
         if (!wallet.trySpend(boxPrice(type))) {
             return OrderResult.NOT_ENOUGH_MONEY;
         }
-        pending.add(new Delivery(new Box(nextBoxId++, type, Box.STANDARD_SIZE), currentTick + DELIVERY_TICKS));
+        pending.add(new Delivery(new Box(boxIds.next(), type, Box.STANDARD_SIZE), currentTick + DELIVERY_TICKS));
         return OrderResult.ORDERED;
     }
 

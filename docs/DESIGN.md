@@ -55,11 +55,11 @@ Everything is based on **looking at something and pressing E**, with a short pro
 | **Loading Door** | Start | Ordered boxes appear here after a short delay (10–20 s) |
 | **Box** | — | Holds 10 of one item. Carry one at a time. Press E on a station to unload into it; leftovers stay in the box. Empty boxes go in the bin |
 | **Workstation** | Start | Manual assembly (section 6). Has a part tray for each part of the selected product |
-| **Shipping Dock** | Start | Drop products (or a packed box of them) here to ship them to contracts |
+| **Shipping Area** | Start | A pallet by the loading door. Press E while holding a box of finished products to ship it and get paid |
 | **Trash Bin** | Start | Throw away empty boxes |
 | **Assembler T1** | Level 2 | Stocked by hand, assembles any unlocked product at moderate speed |
 | **Storage Shelf** | Level 3 | Holds boxes off the floor |
-| **Input Hopper + Conveyor Belt** | Level 4 | Unpack a box into a hopper; belts carry items between machines and to the dock |
+| **Input Hopper + Conveyor Belt** | Level 4 | Unpack a box into a hopper; belts carry items between machines and into a shipping dock (paid automatically) |
 | **3D Printer** | Level 4 | Makes plastic parts from cheap filament |
 | **Metal Press** | Level 5 | Makes metal frames from steel sheet |
 | **Assembler T2** | Level 6 | Same as T1, about twice as fast, with bigger buffers |
@@ -72,9 +72,13 @@ Bought machines arrive as a large crate at the loading door. Carry it and place 
 2. **The workstation shows its recipe:** one main component plus 2–3 attachments, each with its own tray.
 3. **Restock the trays** by pressing E on the workstation while holding a box.
 4. **Assemble:** press E to place the main component, then press E once for each attachment. Each step takes a short moment and has a small animation and sound.
-5. **The finished product** lands in the output tray (up to 10). Press E to take them out as a box of products, then carry it to the shipping dock.
+5. **The finished product** lands in the output crate (up to 10). Press E on the crate to take them out as a box of products, then carry it to the shipping area.
 
-A product takes about 5 seconds by hand. A T1 assembler takes 12 seconds per product but needs no player. A T2 takes 6 seconds.
+A step takes 1.5 seconds, so a 3-part product takes about 5 seconds by hand. A T1 assembler takes 12 seconds per product but needs no player. A T2 takes 6 seconds.
+
+**Machines work the same way:** finished products go into an output crate (10) in front of the machine. A full crate stops the machine until the player empties it, unless a belt or shipping dock sits in front (level 4+).
+
+You can switch the workstation to another product on its screen when nothing is half-built and its crate is empty. Parts already in the trays stay there.
 
 ## 7. Items
 
@@ -151,8 +155,6 @@ Levels unlock *what you can buy*. Money is still needed to buy it.
 - The simulation runs at a fixed **20 ticks per second** in the pure-Java `core` module, with no engine code, and is unit tested.
 - **Already built in M2:** data-driven items, recipes and machines; processing machines with input and output buffers; belts, hoppers and docks; IDLE/WORKING/BLOCKED states.
 - **To add:**
-  - Restocking machines directly from a box (not only from belts)
-  - The workstation's step-by-step manual recipe
   - The game clock, contracts, XP and unlocks
 - The in-game clock runs on the same ticks, so a day is fully testable in code.
 
@@ -201,7 +203,7 @@ Levels unlock *what you can buy*. Money is still needed to buy it.
 | M1 | Walk around | Factory room, first-person controls, collision | ✅ |
 | M2 | Simulation core | Data-driven machines, belts and recipes with tests | ✅ |
 | M3 | Interaction and boxes | Look at objects and press E; order computer; boxes arrive at the door; carry, drop and restock | ✅ |
-| M4 | Workstation and shipping | Manual assembly steps, output box, shipping dock, money | |
+| M4 | Workstation and shipping | Manual assembly steps, output crates, shipping area, money | ✅ |
 | M5 | Days and contracts | Clock, contracts, day summary, XP, levels, unlocks | |
 | M6 | Automation | Buy and place Assembler T1 with ghost preview; restock it; collect output | |
 | — | Visual slice | Lighting, ceiling, first real models, README screenshots | |

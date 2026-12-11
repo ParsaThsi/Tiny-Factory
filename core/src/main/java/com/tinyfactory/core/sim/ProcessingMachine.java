@@ -11,14 +11,16 @@ import java.util.Map;
 
 /**
  * A machine that runs a recipe: the 3D printer, metal press and assemblers all use this class
- * with different data. Items come in through any side except the front, collect in an input
- * buffer, get processed, wait in an output buffer and leave through the front.
+ * with different data. Items come in through any side except the front (or straight from a
+ * box), collect in an input buffer and get processed. Finished items go into an output crate
+ * that the player empties by hand; if a belt or dock sits in front, they leave that way instead.
  */
-public class ProcessingMachine extends Building implements Restockable {
+public class ProcessingMachine extends Building implements Restockable, OutputSource {
 
     /** Per input item; one box (10) fills a slot. */
     public static final int INPUT_CAPACITY = 10;
-    public static final int OUTPUT_CAPACITY = 5;
+    /** The output crate holds one box worth. A full crate stops the machine. */
+    public static final int OUTPUT_CAPACITY = 10;
 
     private Recipe recipe;
     private final Map<String, Integer> inputs = new HashMap<>();
@@ -140,8 +142,25 @@ public class ProcessingMachine extends Building implements Restockable {
         return inputs.getOrDefault(itemId, 0);
     }
 
+    @Override
     public int outputCount() {
         return outputs.size();
+    }
+
+    @Override
+    public ItemType outputType() {
+        return outputs.isEmpty() ? null : outputs.peekFirst().type();
+    }
+
+    @Override
+    public int takeOutput(int max) {
+        ItemType type = outputType();
+        int taken = 0;
+        while (taken < max && !outputs.isEmpty() && outputs.peekFirst().type().equals(type)) {
+            outputs.pollFirst();
+            taken++;
+        }
+        return taken;
     }
 
     /** 0..1 progress of the current run, for progress bars. */

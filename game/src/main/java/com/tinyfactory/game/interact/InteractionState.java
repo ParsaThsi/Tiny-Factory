@@ -48,7 +48,11 @@ public class InteractionState extends BaseAppState implements ActionListener {
 
     private BitmapText prompt;
     private BitmapText toast;
+    private BitmapText promptShadow;
+    private BitmapText toastShadow;
+    private String toastMessage = "";
     private float toastTimeLeft;
+    private static final ColorRGBA SHADOW = new ColorRGBA(0f, 0f, 0f, 0.85f);
     private Interactable target;
 
     private final Quaternion heldRotation = new Quaternion();
@@ -66,7 +70,7 @@ public class InteractionState extends BaseAppState implements ActionListener {
 
     /** Shows a short message near the crosshair, e.g. "+10 Hinge". */
     public void toast(String message) {
-        toast.setText(message);
+        toastMessage = message;
         toastTimeLeft = TOAST_SECONDS;
     }
 
@@ -76,7 +80,14 @@ public class InteractionState extends BaseAppState implements ActionListener {
         prompt = new BitmapText(font);
         toast = new BitmapText(font);
         toast.setColor(new ColorRGBA(1f, 0.9f, 0.4f, 1f));
+        // Dark copies drawn slightly offset behind the text, so it reads on light surfaces too.
+        promptShadow = new BitmapText(font);
+        toastShadow = new BitmapText(font);
+        promptShadow.setColor(SHADOW);
+        toastShadow.setColor(SHADOW);
         Node gui = ((SimpleApplication) app).getGuiNode();
+        gui.attachChild(promptShadow);
+        gui.attachChild(toastShadow);
         gui.attachChild(prompt);
         gui.attachChild(toast);
     }
@@ -85,6 +96,8 @@ public class InteractionState extends BaseAppState implements ActionListener {
     protected void cleanup(Application app) {
         prompt.removeFromParent();
         toast.removeFromParent();
+        promptShadow.removeFromParent();
+        toastShadow.removeFromParent();
     }
 
     @Override
@@ -101,7 +114,7 @@ public class InteractionState extends BaseAppState implements ActionListener {
         input.removeListener(this);
         input.deleteMapping(USE);
         input.deleteMapping(DROP);
-        prompt.setText("");
+        setCentered(prompt, promptShadow, "", 0);
         target = null;
     }
 
@@ -122,12 +135,12 @@ public class InteractionState extends BaseAppState implements ActionListener {
             }
             text.append("Q  Put down ").append(hands.held().box().describe());
         }
-        setCentered(prompt, text.toString(), cam.getHeight() / 2f - 30f);
+        setCentered(prompt, promptShadow, text.toString(), cam.getHeight() / 2f - 30f);
 
         if (toastTimeLeft > 0) {
             toastTimeLeft -= tpf;
-            setCentered(toast, toastTimeLeft > 0 ? toast.getText() : "", cam.getHeight() / 2f + 60f);
         }
+        setCentered(toast, toastShadow, toastTimeLeft > 0 ? toastMessage : "", cam.getHeight() / 2f + 60f);
     }
 
     private Interactable findTarget(Camera cam) {
@@ -180,13 +193,16 @@ public class InteractionState extends BaseAppState implements ActionListener {
     }
 
     /** Centres (possibly multi-line) text horizontally, with its top edge at y. */
-    private void setCentered(BitmapText text, String value, float y) {
-        if (!value.equals(text.getText())) {
-            text.setText(value);
-        }
+    private void setCentered(BitmapText text, BitmapText shadow, String value, float y) {
         float screenWidth = getApplication().getCamera().getWidth();
-        text.setBox(new Rectangle(0, 0, screenWidth, 200));
-        text.setAlignment(BitmapFont.Align.Center);
-        text.setLocalTranslation(0, y, 0);
+        for (BitmapText t : new BitmapText[] {text, shadow}) {
+            if (!value.equals(t.getText())) {
+                t.setText(value);
+            }
+            t.setBox(new Rectangle(0, 0, screenWidth, 200));
+            t.setAlignment(BitmapFont.Align.Center);
+        }
+        text.setLocalTranslation(0, y, 1);
+        shadow.setLocalTranslation(1.5f, y - 1.5f, 0);
     }
 }

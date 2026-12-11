@@ -17,6 +17,8 @@ import com.tinyfactory.core.sim.Factory;
 import com.tinyfactory.core.sim.FactoryListener;
 import com.tinyfactory.core.sim.GridPos;
 import com.tinyfactory.core.sim.MachineState;
+import com.tinyfactory.core.sim.OutputSource;
+import com.tinyfactory.core.sim.ProcessingMachine;
 import com.tinyfactory.game.interact.Interactable;
 import com.tinyfactory.game.interact.Interactables;
 
@@ -65,18 +67,22 @@ public class FactoryView implements FactoryListener {
 
     private final Interactables interactables;
     private final Function<Building, Interactable> interactableFor;
+    private final Function<OutputSource, Interactable> crateFor;
 
     /**
      * @param interactables   where machine models get registered so the player can aim at them
      * @param interactableFor decides what pressing E on a machine does
+     * @param crateFor        decides what pressing E on a machine's output crate does
      */
     public FactoryView(AssetManager assets, Factory factory, WorldCoords coords,
-                       Interactables interactables, Function<Building, Interactable> interactableFor) {
+                       Interactables interactables, Function<Building, Interactable> interactableFor,
+                       Function<OutputSource, Interactable> crateFor) {
         this.assets = assets;
         this.factory = factory;
         this.coords = coords;
         this.interactables = interactables;
         this.interactableFor = interactableFor;
+        this.crateFor = crateFor;
     }
 
     public Node root() {
@@ -99,6 +105,10 @@ public class FactoryView implements FactoryListener {
         root.attachChild(visual.node);
         buildings.put(building.pos(), visual);
         interactables.register(visual.node, interactableFor.apply(building));
+        if (visual.crate != null && building instanceof OutputSource source) {
+            // The crate is a child of the machine, so aiming at it finds this one first.
+            interactables.register(visual.crate.node(), crateFor.apply(source));
+        }
     }
 
     @Override
@@ -107,6 +117,9 @@ public class FactoryView implements FactoryListener {
         if (visual != null) {
             visual.node.removeFromParent();
             interactables.unregister(visual.node);
+            if (visual.crate != null) {
+                interactables.unregister(visual.crate.node());
+            }
         }
     }
 
@@ -141,9 +154,14 @@ public class FactoryView implements FactoryListener {
     private BuildingVisual processorVisual(String machineId) {
         Node node = new Node("Machine-" + machineId);
         ColorRGBA color = MACHINE_COLORS.getOrDefault(machineId, ColorRGBA.LightGray);
-        node.attachChild(box(0.44f, 0.5f, 0.44f, 0, 0.5f, 0, color));
-        node.attachChild(box(0.18f, 0.08f, 0.03f, 0, 0.15f, 0.45f, SLOT));
-        return withStatusLight(node, 1.04f);
+        // The body fills the back of the tile; the output crate sits on the floor in front.
+        node.attachChild(box(0.44f, 0.5f, 0.27f, 0, 0.5f, -0.17f, color));
+        node.attachChild(box(0.18f, 0.06f, 0.03f, 0, 0.2f, 0.11f, SLOT)); // output chute
+        BuildingVisual visual = withStatusLight(node, 1.04f);
+        visual.crate = new CrateModel(assets);
+        visual.crate.node().setLocalTranslation(0, 0, 0.3f);
+        node.attachChild(visual.crate.node());
+        return visual;
     }
 
     private BuildingVisual dockVisual() {
@@ -157,7 +175,7 @@ public class FactoryView implements FactoryListener {
         Material lightMat = Materials.unshaded(assets, LIGHT_COLORS.get(MachineState.IDLE));
         Geometry light = new Geometry("StatusLight", new Box(0.07f, 0.04f, 0.07f));
         light.setMaterial(lightMat);
-        light.setLocalTranslation(0, y, 0);
+        light.setLocalTranslation(0, y, -0.1f);
         node.attachChild(light);
         return new BuildingVisual(node, lightMat);
     }
@@ -235,6 +253,9 @@ public class FactoryView implements FactoryListener {
                     visual.shownState = state;
                 }
             }
+            if (visual.crate != null && visual.building instanceof OutputSource source) {
+                visual.crate.update(source, ProcessingMachine.OUTPUT_CAPACITY);
+            }
         }
     }
 
@@ -242,6 +263,7 @@ public class FactoryView implements FactoryListener {
         final Node node;
         final Material lightMaterial;
         Building building;
+        CrateModel crate;
         MachineState shownState = MachineState.IDLE;
 
         BuildingVisual(Node node, Material lightMaterial) {
