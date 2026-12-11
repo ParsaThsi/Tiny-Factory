@@ -1,0 +1,12 @@
+# Build output
+target/
+out/
+*.class
+*.log
+
+# IntelliJ (project settings are personal; Maven is the source of truth)
+.idea/
+*.iml
+
+# Local screenshots from test runs
+screenshots/

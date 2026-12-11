@@ -1,0 +1,8 @@
+* text=auto
+mvnw text eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.glb binary
+*.ogg binary
+*.wav binary
