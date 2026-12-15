@@ -2,6 +2,7 @@ package com.tinyfactory.core.logistics;
 
 import com.tinyfactory.core.data.ItemCategory;
 import com.tinyfactory.core.data.ItemType;
+import com.tinyfactory.core.progress.Balance;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,7 +12,8 @@ import java.util.function.Consumer;
 
 /**
  * The shipping area: finished products go out here and get paid for.
- * For now every product sells at its base price; contracts (M5) change that.
+ * Every product sells at its base price, or +50% if it's today's special. Contract rewards
+ * are paid on top of this, by the session.
  */
 public class Shipping {
 
@@ -22,6 +24,7 @@ public class Shipping {
     private final Wallet wallet;
     private final Map<String, Integer> shipped = new HashMap<>();
     private final List<Consumer<Shipment>> listeners = new ArrayList<>();
+    private ItemType special;
     private int totalShipped;
     private int totalEarned;
 
@@ -34,8 +37,25 @@ public class Shipping {
         return type.category() == ItemCategory.PRODUCT;
     }
 
+    /** Sets today's special, which sells for more (null for none). */
+    public void setSpecial(ItemType special) {
+        this.special = special;
+    }
+
+    public ItemType special() {
+        return special;
+    }
+
+    public boolean isSpecial(ItemType type) {
+        return type.equals(special);
+    }
+
     public int priceFor(ItemType type, int count) {
-        return type.price() * count;
+        double price = type.price() * count;
+        if (isSpecial(type)) {
+            price *= 1 + Balance.SPECIAL_BONUS;
+        }
+        return (int) Math.round(price);
     }
 
     /**

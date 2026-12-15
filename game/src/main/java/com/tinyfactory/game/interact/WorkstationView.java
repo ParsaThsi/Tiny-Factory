@@ -61,7 +61,8 @@ public final class WorkstationView {
     private static final String TAG = "benchTarget";
 
     /** What the mouse is over in bench mode. */
-    public enum TargetKind { TRAY, SCREEN, PRODUCT, CRATE, MAT, NONE }
+    /** PRODUCT is a finished product on the mat; PLACED is a half-built one. */
+    public enum TargetKind { TRAY, SCREEN, PRODUCT, PLACED, CRATE, MAT, NONE }
 
     /** @param partId the tray's part, for {@link TargetKind#TRAY} */
     public record Target(TargetKind kind, String partId) {
@@ -241,7 +242,8 @@ public final class WorkstationView {
                 return switch (tag) {
                     case "screen" -> new Target(TargetKind.SCREEN, null);
                     case "crate" -> new Target(TargetKind.CRATE, null);
-                    case "product" -> bench.isComplete() ? new Target(TargetKind.PRODUCT, null) : Target.NONE;
+                    case "product" -> bench.isComplete() ? new Target(TargetKind.PRODUCT, null)
+                            : bench.isMainPlaced() ? new Target(TargetKind.PLACED, null) : Target.NONE;
                     case "mat" -> new Target(TargetKind.MAT, null);
                     default -> Target.NONE;
                 };
@@ -329,7 +331,7 @@ public final class WorkstationView {
         public String prompt(Hands hands) {
             String action;
             if (hands.isEmpty()) {
-                action = "E  Use workstation";
+                action = "E  Use workstation  (making " + bench.product().name() + ")";
             } else {
                 action = restockPrompt(hands.held().box());
             }

@@ -134,7 +134,7 @@ class WorkstationTest {
     }
 
     @Test
-    void productCanOnlyChangeWithAClearMatAndEmptyCrate() {
+    void productCanChangeWheneverTheMatIsClear() {
         stockPhoneStandParts(1);
         bench.place("stand_base");
         assertFalse(bench.canChangeRecipe(), "a stand base is on the mat");
@@ -143,11 +143,39 @@ class WorkstationTest {
         bench.place("hinge");
         bench.place("rubber_pad");
         bench.pack();
-        assertFalse(bench.canChangeRecipe(), "output crate still has a phone stand");
-        bench.takeOutput(10);
-
-        assertTrue(bench.selectNextRecipe());
+        assertTrue(bench.selectNextRecipe(), "a phone stand in the crate doesn't block switching");
         assertEquals("remote_control", bench.product().id());
+    }
+
+    @Test
+    void crateWithAnotherProductMustBeEmptiedFirst() {
+        stockPhoneStandParts(1);
+        buildPhoneStand();
+        bench.selectNextRecipe(); // remote control
+        stock("plastic_casing", 1);
+        assertEquals(PlaceResult.CRATE_HAS_OTHER, bench.place("plastic_casing"));
+        bench.takeOutput(10);
+        assertEquals(PlaceResult.PLACED, bench.place("plastic_casing"));
+    }
+
+    @Test
+    void clearingTheMatPutsPartsBackInTheTrays() {
+        stockPhoneStandParts(1);
+        bench.place("stand_base");
+        bench.place("hinge");
+        assertEquals(2, bench.clearMat());
+        assertFalse(bench.isMainPlaced());
+        assertEquals(1, bench.trayCount("stand_base"));
+        assertEquals(1, bench.trayCount("hinge"));
+        assertTrue(bench.selectNextRecipe(), "mat is clear, so switching works");
+    }
+
+    @Test
+    void partsCanBeTakenBackOutOfATray() {
+        stock("hinge", 7);
+        assertEquals(7, bench.takeFromTray("hinge", 10));
+        assertEquals(0, bench.trayCount("hinge"));
+        assertEquals(0, bench.takeFromTray("hinge", 10));
     }
 
     @Test

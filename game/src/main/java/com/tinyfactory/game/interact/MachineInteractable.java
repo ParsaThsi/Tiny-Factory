@@ -21,11 +21,19 @@ public final class MachineInteractable implements Interactable {
     private final Building building;
     private final GameData data;
     private final Consumer<String> toast;
+    private final Consumer<ProcessingMachine> openMenu;
 
-    public MachineInteractable(Building building, GameData data, Consumer<String> toast) {
+    /** @param openMenu opens the machine menu (choose product, unload parts) */
+    public MachineInteractable(Building building, GameData data, Consumer<String> toast,
+                               Consumer<ProcessingMachine> openMenu) {
         this.building = building;
         this.data = data;
         this.toast = toast;
+        this.openMenu = openMenu;
+    }
+
+    private boolean opensMenu(Hands hands) {
+        return building instanceof ProcessingMachine && (hands.isEmpty() || hands.held().box().isEmpty());
     }
 
     @Override
@@ -34,6 +42,8 @@ public final class MachineInteractable implements Interactable {
         String action = restockAction(hands);
         if (action != null) {
             text.append(action).append('\n');
+        } else if (opensMenu(hands)) {
+            text.append("E  Machine menu  (change product, take parts out)\n");
         }
         text.append(building.spec().name());
         if (building instanceof ProcessingMachine machine && machine.recipe() != null) {
@@ -75,6 +85,10 @@ public final class MachineInteractable implements Interactable {
 
     @Override
     public void interact(Hands hands) {
+        if (opensMenu(hands)) {
+            openMenu.accept((ProcessingMachine) building);
+            return;
+        }
         if (hands.isEmpty() || !(building instanceof Restockable target)) {
             return;
         }
@@ -91,7 +105,7 @@ public final class MachineInteractable implements Interactable {
         return switch (state) {
             case IDLE -> "waiting for parts";
             case WORKING -> "working";
-            case BLOCKED -> "output crate full";
+            case BLOCKED -> "stopped: empty the output crate";
         };
     }
 }

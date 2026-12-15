@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * The workbench where the player assembles products by hand.
@@ -42,7 +43,9 @@ public class Workstation implements Restockable, OutputSource {
         /** The output crate is full, so there's nowhere for a new product to go. */
         OUTPUT_FULL,
         /** A finished product is still on the mat; pack it first. */
-        PRODUCT_WAITING
+        PRODUCT_WAITING,
+        /** The output crate holds a different product; empty it before making this one. */
+        CRATE_HAS_OTHER
     }
 
     private final GameData data;
@@ -56,6 +59,7 @@ public class Workstation implements Restockable, OutputSource {
     private int outputCount;
     private ItemType outputType;
     private int totalAssembled;
+    private Predicate<String> productAvailable = id -> true;
 
     /** @param recipeMachine whose recipes it can make (the Assembler T1's) */
     public Workstation(GameData data, String recipeMachine) {
@@ -81,26 +85,45 @@ public class Workstation implements Restockable, OutputSource {
         return data.item(recipe.output());
     }
 
-    /** The product can only change with the mat clear and the output crate empty. */
+    /**
+     * The product can change whenever the mat is clear. If the crate still holds the old
+     * product, new products can't be packed until it's emptied (see {@link PlaceResult#CRATE_HAS_OTHER}).
+     */
     public boolean canChangeRecipe() {
-        return !mainPlaced && outputCount == 0;
+        return !mainPlaced;
     }
 
-    /** @return false if the switch isn't allowed right now */
+    /** Limits which products can be chosen, e.g. to those the player's level has unlocked. */
+    public void setProductFilter(Predicate<String> productAvailable) {
+        this.productAvailable = productAvailable;
+    }
+
+    public boolean isAvailable(Recipe r) {
+        return productAvailable.test(r.output());
+    }
+
+    /** @return false if the switch isn't allowed right now, or the product is still locked */
     public boolean selectRecipe(Recipe newRecipe) {
         if (!recipes.contains(newRecipe)) {
             throw new IllegalArgumentException(newRecipe.id() + " can't be made at the workstation");
         }
-        if (!canChangeRecipe()) {
+        if (!canChangeRecipe() || !isAvailable(newRecipe)) {
             return false;
         }
         recipe = newRecipe;
         return true;
     }
 
-    /** Switches to the next product in the list. */
+    /** Switches to the next available product in the list. Returns false if there's no other. */
     public boolean selectNextRecipe() {
-        return selectRecipe(recipes.get((recipes.indexOf(recipe) + 1) % recipes.size()));
+        int start = recipes.indexOf(recipe);
+        for (int step = 1; step < recipes.size(); step++) {
+            Recipe next = recipes.get((start + step) % recipes.size());
+            if (isAvailable(next)) {
+                return selectRecipe(next);
+            }
+        }
+        return false;
     }
 
     // ---- assembling --------------------------------------------------------------------
@@ -154,6 +177,9 @@ public class Workstation implements Restockable, OutputSource {
         if ((isMain && mainPlaced) || attached.contains(partId)) {
             return PlaceResult.ALREADY_ATTACHED;
         }
+        if (isMain && outputCount > 0 && !outputType.equals(product())) {
+            return PlaceResult.CRATE_HAS_OTHER;
+        }
         if (isMain && outputCount + recipe.outputCount() > OUTPUT_CAPACITY) {
             return PlaceResult.OUTPUT_FULL;
         }
@@ -193,6 +219,40 @@ public class Workstation implements Restockable, OutputSource {
         mainPlaced = false;
         attached.clear();
         return true;
+    }
+
+    /**
+     * Takes the parts off the mat and puts them back in their trays (trays may go over
+     * {@link #TRAY_CAPACITY} for a moment). Useful to switch product half-way.
+     *
+     * @return how many parts went back
+     */
+    public int clearMat() {
+        int returned = 0;
+        if (mainPlaced) {
+            trays.merge(recipe.main(), recipe.inputs().get(recipe.main()), Integer::sum);
+            returned++;
+        }
+        for (String part : attached) {
+            trays.merge(part, recipe.inputs().get(part), Integer::sum);
+            returned++;
+        }
+        mainPlaced = false;
+        attached.clear();
+        return returned;
+    }
+
+    /**
+     * Takes parts out of a tray, e.g. to put them back in a box.
+     *
+     * @return how many were taken
+     */
+    public int takeFromTray(String partId, int max) {
+        int taken = Math.min(Math.max(0, max), trayCount(partId));
+        if (taken > 0) {
+            trays.merge(partId, -taken, Integer::sum);
+        }
+        return taken;
     }
 
     /** How many products this bench has made in total. */

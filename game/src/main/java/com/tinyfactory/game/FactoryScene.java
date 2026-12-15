@@ -148,6 +148,51 @@ public final class FactoryScene {
         return area;
     }
 
+    /**
+     * The time clock for clocking out, mounted on the inside of the front wall at grid x
+     * {@code gridX}. Doesn't take up a floor tile.
+     */
+    public Node timeClock(float gridX) {
+        Node clock = new Node("TimeClock");
+        ColorRGBA dark = new ColorRGBA(0.2f, 0.22f, 0.25f, 1f);
+        clock.attachChild(part("ClockBody", 0.16f, 0.22f, 0.05f, 0, 1.45f, 0, dark));
+        clock.attachChild(part("CardRack", 0.12f, 0.12f, 0.03f, 0, 1.0f, -0.02f, new ColorRGBA(0.5f, 0.52f, 0.55f, 1f)));
+        Geometry face = new Geometry("ClockFace", new Box(0.12f, 0.06f, 0.004f));
+        face.setMaterial(Materials.unshaded(assets, new ColorRGBA(0.55f, 0.95f, 0.6f, 1f)));
+        face.setLocalTranslation(0, 1.53f, -0.052f);
+        clock.attachChild(face);
+        Geometry slot = new Geometry("CardSlot", new Box(0.06f, 0.008f, 0.004f));
+        slot.setMaterial(Materials.unshaded(assets, ColorRGBA.Black));
+        slot.setLocalTranslation(0, 1.36f, -0.052f);
+        clock.attachChild(slot);
+        clock.setLocalTranslation(coords.gridToWorld(gridX, grid.depth() - 0.06f, 0));
+        return clock;
+    }
+
+    /**
+     * A storage locker filling one tile: a tall, closed steel cabinet (nothing inside is
+     * visible). Model front is +Z; {@code yaw} turns it to face into the room.
+     */
+    public Node locker(int tileX, int tileZ, float yaw) {
+        Node locker = new Node("Locker");
+        ColorRGBA steel = new ColorRGBA(0.29f, 0.35f, 0.42f, 1f);
+        ColorRGBA dark = new ColorRGBA(0.12f, 0.13f, 0.15f, 1f);
+        locker.attachChild(part("LockerBody", 0.44f, 0.98f, 0.34f, 0, 0.98f, 0, steel));
+        locker.attachChild(part("LockerTop", 0.46f, 0.02f, 0.36f, 0, 1.97f, 0, steel.mult(0.8f)));
+        // Two closed doors with a seam, vents and handles
+        for (float x : new float[] {-0.22f, 0.22f}) {
+            locker.attachChild(part("Door", 0.205f, 0.9f, 0.01f, x, 1.0f, 0.345f, steel.mult(1.12f)));
+            for (int v = 0; v < 3; v++) {
+                locker.attachChild(part("Vent", 0.1f, 0.008f, 0.004f, x, 1.7f - v * 0.05f, 0.357f, dark));
+            }
+            locker.attachChild(part("Handle", 0.012f, 0.08f, 0.02f, x > 0 ? 0.04f : -0.04f, 1.05f, 0.37f, dark));
+        }
+        locker.attachChild(part("Padlock", 0.03f, 0.035f, 0.015f, 0, 0.95f, 0.385f, SAFETY_YELLOW));
+        locker.setLocalRotation(new com.jme3.math.Quaternion().fromAngleAxis(yaw, Vector3f.UNIT_Y));
+        locker.setLocalTranslation(coords.tileCenter(tileX, tileZ, 0));
+        return locker;
+    }
+
     /** A bin for empty boxes, filling one tile. */
     public Node trashBin(int tileX, int tileZ) {
         Node bin = new Node("TrashBin");

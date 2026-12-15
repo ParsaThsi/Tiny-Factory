@@ -23,25 +23,38 @@ public final class GameData {
     private final Map<String, ItemType> items;
     private final Map<String, MachineSpec> machines;
     private final Map<String, Recipe> recipes;
+    private final List<LevelSpec> levels;
 
-    private GameData(List<ItemType> items, List<MachineSpec> machines, List<Recipe> recipes) {
+    private GameData(List<ItemType> items, List<MachineSpec> machines, List<Recipe> recipes, List<LevelSpec> levels) {
         this.items = indexById(items, ItemType::id, "item");
         this.machines = indexById(machines, MachineSpec::id, "machine");
         this.recipes = indexById(recipes, Recipe::id, "recipe");
+        this.levels = List.copyOf(levels);
         validate();
     }
 
-    /** Loads data/items.json, data/machines.json and data/recipes.json from the classpath. */
+    /** Loads data/items.json, machines.json, recipes.json and levels.json from the classpath. */
     public static GameData loadDefault() {
         ObjectMapper mapper = new ObjectMapper();
         return new GameData(
                 read(mapper, "/data/items.json", new TypeReference<List<ItemType>>() { }),
                 read(mapper, "/data/machines.json", new TypeReference<List<MachineSpec>>() { }),
-                read(mapper, "/data/recipes.json", new TypeReference<List<Recipe>>() { }));
+                read(mapper, "/data/recipes.json", new TypeReference<List<Recipe>>() { }),
+                read(mapper, "/data/levels.json", new TypeReference<List<LevelSpec>>() { }));
     }
 
     public static GameData of(List<ItemType> items, List<MachineSpec> machines, List<Recipe> recipes) {
-        return new GameData(items, machines, recipes);
+        return new GameData(items, machines, recipes, List.of());
+    }
+
+    public static GameData of(List<ItemType> items, List<MachineSpec> machines, List<Recipe> recipes,
+                              List<LevelSpec> levels) {
+        return new GameData(items, machines, recipes, levels);
+    }
+
+    /** Player levels in order, level 1 first. */
+    public List<LevelSpec> levels() {
+        return levels;
     }
 
     public ItemType item(String id) {
@@ -74,6 +87,15 @@ public final class GameData {
     }
 
     private void validate() {
+        for (int i = 0; i < levels.size(); i++) {
+            LevelSpec level = levels.get(i);
+            if (level.level() != i + 1) {
+                throw new IllegalStateException("Levels must be numbered 1, 2, 3... in order; found " + level.level());
+            }
+            if (i == 0 ? level.xp() != 0 : level.xp() <= levels.get(i - 1).xp()) {
+                throw new IllegalStateException("Level 1 needs 0 XP and each level needs more than the last: " + level);
+            }
+        }
         for (Recipe r : recipes.values()) {
             MachineSpec m = machines.get(r.machine());
             if (m == null || m.kind() != MachineKind.PROCESSOR) {

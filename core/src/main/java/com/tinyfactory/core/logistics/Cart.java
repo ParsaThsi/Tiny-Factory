@@ -1,5 +1,6 @@
 package com.tinyfactory.core.logistics;
 
+import com.tinyfactory.core.data.ItemCategory;
 import com.tinyfactory.core.data.ItemType;
 
 import java.util.Collections;
@@ -7,51 +8,80 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The order computer's shopping cart: how many boxes of each item to buy. Nothing is paid
- * until {@link Supplier#checkout}.
+ * The order computer's shopping cart: how many of each item to buy (single parts, not boxes).
+ * Nothing is paid until {@link Supplier#checkout}.
  */
 public final class Cart {
 
-    /** Most boxes of one item per order, so the loading door doesn't overflow. */
-    public static final int MAX_BOXES_PER_ITEM = 10;
+    /** Most of one part per order: three full boxes. */
+    public static final int MAX_PARTS_PER_ITEM = 30;
+    /** Most of one piece of equipment (e.g. lockers) per order. */
+    public static final int MAX_EQUIPMENT_PER_ITEM = 3;
 
     private final Map<ItemType, Integer> lines = new LinkedHashMap<>();
 
-    /** Adds one box. Returns false if this item is already at the maximum. */
-    public boolean add(ItemType type) {
-        int current = quantity(type);
-        if (current >= MAX_BOXES_PER_ITEM) {
-            return false;
-        }
-        lines.put(type, current + 1);
-        return true;
+    public static int maxFor(ItemType type) {
+        return type.category() == ItemCategory.EQUIPMENT ? MAX_EQUIPMENT_PER_ITEM : MAX_PARTS_PER_ITEM;
     }
 
-    /** Removes one box. Returns false if there were none. */
-    public boolean remove(ItemType type) {
+    /** Adds one. Returns false if this item is already at the maximum. */
+    public boolean add(ItemType type) {
+        return add(type, 1) > 0;
+    }
+
+    /**
+     * Adds up to {@code amount}, stopping at the maximum.
+     *
+     * @return how many were added
+     */
+    public int add(ItemType type, int amount) {
         int current = quantity(type);
-        if (current == 0) {
-            return false;
+        int added = Math.max(0, Math.min(amount, maxFor(type) - current));
+        if (added > 0) {
+            lines.put(type, current + added);
         }
-        if (current == 1) {
+        return added;
+    }
+
+    /** Removes one. Returns false if there were none. */
+    public boolean remove(ItemType type) {
+        return remove(type, 1) > 0;
+    }
+
+    /**
+     * Removes up to {@code amount}; the line disappears at zero.
+     *
+     * @return how many were removed
+     */
+    public int remove(ItemType type, int amount) {
+        int current = quantity(type);
+        int removed = Math.max(0, Math.min(amount, current));
+        if (current - removed == 0) {
             lines.remove(type);
         } else {
-            lines.put(type, current - 1);
+            lines.put(type, current - removed);
         }
-        return true;
+        return removed;
     }
 
     public int quantity(ItemType type) {
         return lines.getOrDefault(type, 0);
     }
 
-    /** Item to number of boxes, in the order items were first added. */
+    /** Item to quantity, in the order items were first added. */
     public Map<ItemType, Integer> lines() {
         return Collections.unmodifiableMap(lines);
     }
 
+    /** How many boxes this order arrives in: parts in boxes of up to 10, equipment one crate each. */
     public int totalBoxes() {
-        return lines.values().stream().mapToInt(Integer::intValue).sum();
+        int boxes = 0;
+        for (Map.Entry<ItemType, Integer> line : lines.entrySet()) {
+            boxes += line.getKey().category() == ItemCategory.EQUIPMENT
+                    ? line.getValue()
+                    : (line.getValue() + Box.STANDARD_SIZE - 1) / Box.STANDARD_SIZE;
+        }
+        return boxes;
     }
 
     public boolean isEmpty() {

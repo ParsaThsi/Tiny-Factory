@@ -1,0 +1,8 @@
+[
+  { "level": 1, "xp": 0,    "unlocks": ["phone_stand", "remote_control", "storage_locker"] },
+  { "level": 2, "xp": 100,  "unlocks": ["desk_fan", "assembler_t1"] },
+  { "level": 3, "xp": 250,  "unlocks": ["desk_lamp"] },
+  { "level": 4, "xp": 450,  "unlocks": ["belt", "hopper", "printer", "plastic_filament"] },
+  { "level": 5, "xp": 700,  "unlocks": ["rc_car", "press", "steel_sheet"] },
+  { "level": 6, "xp": 1000, "unlocks": ["power_drill", "assembler_t2", "fast_belt"] }
+]

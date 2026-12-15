@@ -37,13 +37,19 @@ public class Supplier {
         this.boxIds = boxIds;
     }
 
-    /** Products can't be bought; everything else comes in standard boxes. */
+    /** Products can't be bought; parts and materials come in boxes, equipment in a crate. */
     public boolean sells(ItemType type) {
         return type.category() != ItemCategory.PRODUCT;
     }
 
+    /** Price of a full box of 10 (for parts and materials). */
     public int boxPrice(ItemType type) {
         return type.price() * Box.STANDARD_SIZE;
+    }
+
+    /** Price of a cart line: each part or piece of equipment at its unit price. */
+    public int linePrice(ItemType type, int quantity) {
+        return type.price() * quantity;
     }
 
     public OrderResult order(ItemType type, long currentTick) {
@@ -61,19 +67,22 @@ public class Supplier {
         ORDERED,
         EMPTY_CART,
         NOT_ENOUGH_MONEY,
-        NOT_FOR_SALE
+        NOT_FOR_SALE,
+        /** Something in the cart needs a higher level. */
+        LOCKED
     }
 
     /** Price of everything in the cart. */
     public int total(Cart cart) {
         return cart.lines().entrySet().stream()
-                .mapToInt(line -> boxPrice(line.getKey()) * line.getValue())
+                .mapToInt(line -> linePrice(line.getKey(), line.getValue()))
                 .sum();
     }
 
     /**
      * Buys everything in the cart in one payment, or nothing if the money doesn't cover all of
-     * it. On success every box is on its way and the cart is emptied.
+     * it. Parts arrive in boxes of up to 10 (8 hinges = one box of 8, 23 = 10 + 10 + 3);
+     * each piece of equipment comes in its own crate. On success the cart is emptied.
      */
     public CheckoutResult checkout(Cart cart, long currentTick) {
         if (cart.isEmpty()) {
@@ -85,9 +94,10 @@ public class Supplier {
         if (!wallet.trySpend(total(cart))) {
             return CheckoutResult.NOT_ENOUGH_MONEY;
         }
-        cart.lines().forEach((type, boxes) -> {
-            for (int i = 0; i < boxes; i++) {
-                pending.add(new Delivery(new Box(boxIds.next(), type, Box.STANDARD_SIZE),
+        cart.lines().forEach((type, quantity) -> {
+            int perBox = type.category() == ItemCategory.EQUIPMENT ? 1 : Box.STANDARD_SIZE;
+            for (int left = quantity; left > 0; left -= perBox) {
+                pending.add(new Delivery(new Box(boxIds.next(), type, Math.min(perBox, left)),
                         currentTick + DELIVERY_TICKS));
             }
         });
@@ -105,6 +115,13 @@ public class Supplier {
                 listeners.forEach(l -> l.accept(delivery.box));
             }
         }
+    }
+
+    /** Delivers everything still on the way right now (overnight deliveries arrive by morning). */
+    public void deliverAllNow() {
+        List<Delivery> all = new ArrayList<>(pending);
+        pending.clear();
+        all.forEach(d -> listeners.forEach(l -> l.accept(d.box)));
     }
 
     public int pendingCount() {

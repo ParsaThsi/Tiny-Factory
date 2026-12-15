@@ -4,12 +4,14 @@ import com.jme3.asset.AssetManager;
 import com.jme3.scene.Node;
 import com.tinyfactory.core.FactoryGrid;
 import com.tinyfactory.core.Vec2;
+import com.tinyfactory.core.data.ItemCategory;
 import com.tinyfactory.core.logistics.Box;
 import com.tinyfactory.game.WorldCoords;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * Boxes lying around the factory floor. New deliveries appear just inside the loading door;
@@ -26,6 +28,8 @@ public final class WorldBoxes {
     private final Node root = new Node("Boxes");
     private final List<BoxEntity> boxes = new ArrayList<>();
     private final List<Vec2> doorSlots = new ArrayList<>();
+    /** Sets up packed equipment (e.g. a locker); returns false if there's no room. */
+    private Predicate<BoxEntity> equipmentSetUp = e -> false;
 
     public WorldBoxes(AssetManager assets, FactoryGrid grid, WorldCoords coords, Interactables registry) {
         this.assets = assets;
@@ -65,17 +69,36 @@ public final class WorldBoxes {
             @Override
             public String prompt(Hands hands) {
                 String what = entity.box().describe();
+                if (isEquipment(entity)) {
+                    return "E  Set up " + entity.box().type().name();
+                }
                 return hands.isEmpty() ? "E  Pick up " + what : what;
             }
 
             @Override
             public void interact(Hands hands) {
-                if (hands.isEmpty()) {
+                if (isEquipment(entity)) {
+                    if (equipmentSetUp.test(entity)) {
+                        take(entity); // the crate is used up
+                    }
+                } else if (hands.isEmpty()) {
                     take(entity);
                     hands.hold(entity);
                 }
             }
         });
+    }
+
+    /**
+     * What happens when the player presses E on a packed piece of equipment. Until the placement
+     * system (M7), it is set up at a fixed free spot.
+     */
+    public void setEquipmentHandler(Predicate<BoxEntity> handler) {
+        this.equipmentSetUp = handler;
+    }
+
+    private static boolean isEquipment(BoxEntity entity) {
+        return entity.box().type().category() == ItemCategory.EQUIPMENT;
     }
 
     /** Removes a box from the floor; boxes stacked on it drop down. */

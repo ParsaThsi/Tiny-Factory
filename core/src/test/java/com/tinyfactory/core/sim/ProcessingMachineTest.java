@@ -122,6 +122,36 @@ class ProcessingMachineTest {
         assertEquals(10, assembler.inputCount("hinge"));
     }
 
+    @Test
+    void recipeCanOnlyChangeWithNothingLoaded() {
+        ProcessingMachine assembler = place(factory, "assembler_t1", 0, 0, Direction.EAST, ProcessingMachine.class);
+        assembler.restock(DATA.item("hinge"), 7);
+        assertFalse(assembler.setRecipe(DATA.recipe("assemble_remote")), "hinges are loaded");
+        assertEquals("phone_stand", assembler.recipe().output());
+
+        assertEquals(7, assembler.takeInput("hinge", 10));
+        assertEquals(0, assembler.inputCount("hinge"));
+        assertTrue(assembler.setRecipe(DATA.recipe("assemble_remote")));
+        assertEquals("remote_control", assembler.recipe().output());
+    }
+
+    @Test
+    void crateWithTheOldProductBlocksTheNewOne() {
+        ProcessingMachine assembler = place(factory, "assembler_t1", 0, 0, Direction.EAST, ProcessingMachine.class);
+        restockAll(assembler, "stand_base", "hinge", "rubber_pad");
+        ticksUntil(factory, 400, () -> assembler.outputCount() == 1);
+        assertTrue(assembler.setRecipe(DATA.recipe("assemble_remote")));
+
+        restockAll(assembler, "plastic_casing", "circuit_board", "battery");
+        factory.tick(400);
+        assertEquals(MachineState.BLOCKED, assembler.state(), "a phone stand is still in the crate");
+        assertEquals(1, assembler.outputCount());
+
+        assembler.takeOutput(10);
+        ticksUntil(factory, 50, () -> assembler.outputCount() == 1);
+        assertEquals("remote_control", assembler.outputType().id());
+    }
+
     private static void restockAll(ProcessingMachine machine, String... itemIds) {
         for (String id : itemIds) {
             machine.restock(DATA.item(id), 1);

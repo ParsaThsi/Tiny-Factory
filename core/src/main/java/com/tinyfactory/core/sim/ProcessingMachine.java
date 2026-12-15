@@ -37,21 +37,46 @@ public class ProcessingMachine extends Building implements Restockable, OutputSo
     }
 
     /**
-     * Switches what the machine makes. Anything in the input buffer or in progress is discarded.
+     * The recipe can change only while nothing is loaded or in progress, so no parts get lost.
+     * The player unloads parts first ({@link #takeInput}).
+     */
+    public boolean canChangeRecipe() {
+        return !working && inputs.values().stream().allMatch(n -> n == 0);
+    }
+
+    /**
+     * Switches what the machine makes.
      *
+     * @return false if parts are still loaded or a run is in progress
      * @throws IllegalArgumentException if the recipe belongs to another machine
      */
-    public void setRecipe(Recipe newRecipe) {
+    public boolean setRecipe(Recipe newRecipe) {
         if (!newRecipe.machine().equals(spec().id())) {
             throw new IllegalArgumentException(newRecipe.id() + " can't run on " + spec().id());
         }
         if (newRecipe.equals(recipe)) {
-            return;
+            return true;
+        }
+        if (!canChangeRecipe()) {
+            return false;
         }
         recipe = newRecipe;
         inputs.clear();
-        working = false;
         progressTicks = 0;
+        return true;
+    }
+
+    /**
+     * Takes loaded parts back out, e.g. into a box.
+     *
+     * @return how many were taken
+     */
+    public int takeInput(String itemId, int max) {
+        int taken = Math.min(Math.max(0, max), inputCount(itemId));
+        if (taken > 0) {
+            inputs.merge(itemId, -taken, Integer::sum);
+        }
+        return taken;
     }
 
     @Override
@@ -91,7 +116,9 @@ public class ProcessingMachine extends Building implements Restockable, OutputSo
                 progressTicks++;
             }
             if (progressTicks >= requiredTicks) {
-                if (outputs.size() + recipe.outputCount() <= OUTPUT_CAPACITY) {
+                boolean sameProduct = outputs.isEmpty()
+                        || outputs.peekFirst().type().id().equals(recipe.output());
+                if (sameProduct && outputs.size() + recipe.outputCount() <= OUTPUT_CAPACITY) {
                     for (int i = 0; i < recipe.outputCount(); i++) {
                         outputs.addLast(factory.createItem(factory.data().item(recipe.output())));
                     }

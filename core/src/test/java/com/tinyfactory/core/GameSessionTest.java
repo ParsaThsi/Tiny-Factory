@@ -89,6 +89,28 @@ class GameSessionTest {
     }
 
     @Test
+    void aHeldBoxIsToppedUpWithTheSameProductOnly() {
+        GameSession session = new GameSession(DATA, new FactoryGrid(6, 6));
+        Workstation bench = session.addWorkstation();
+        for (String part : new String[] {"stand_base", "hinge", "rubber_pad"}) {
+            bench.restock(DATA.item(part), 10);
+        }
+        for (int i = 0; i < 4; i++) {
+            bench.place("stand_base");
+            bench.place("hinge");
+            bench.place("rubber_pad");
+            bench.pack();
+        }
+        Box held = new Box(1, DATA.item("phone_stand"), 8);
+        assertEquals(2, session.collectInto(bench, held), "only 2 more fit");
+        assertEquals(10, held.count());
+        assertEquals(2, bench.outputCount());
+
+        Box remotes = new Box(2, DATA.item("remote_control"), 1);
+        assertEquals(0, session.collectInto(bench, remotes), "different product");
+    }
+
+    @Test
     void collectingAnEmptyCrateGivesNothing() {
         GameSession session = new GameSession(DATA, new FactoryGrid(6, 6));
         assertTrue(session.collect(session.addWorkstation()).isEmpty());

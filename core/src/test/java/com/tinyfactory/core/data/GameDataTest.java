@@ -13,7 +13,7 @@ class GameDataTest {
 
     @Test
     void loadsAllJsonFiles() {
-        assertEquals(20, data.items().size());
+        assertEquals(21, data.items().size());
         assertEquals(8, data.machines().size());
         assertFalse(data.recipes().isEmpty());
         assertEquals("Assembler T1", data.machine("assembler_t1").name());

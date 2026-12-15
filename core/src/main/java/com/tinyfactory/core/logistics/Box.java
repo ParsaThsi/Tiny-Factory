@@ -36,6 +36,21 @@ public final class Box {
         return moved;
     }
 
+    /**
+     * Puts more items in, up to {@link #STANDARD_SIZE}.
+     *
+     * @return how many fitted
+     */
+    public int add(int amount) {
+        int added = Math.max(0, Math.min(amount, STANDARD_SIZE - count));
+        count += added;
+        return added;
+    }
+
+    public int space() {
+        return Math.max(0, STANDARD_SIZE - count);
+    }
+
     /** Empties the box and returns how many items were in it. */
     public int takeAll() {
         int taken = count;
@@ -66,6 +81,9 @@ public final class Box {
 
     /** Text for prompts, e.g. "Hinge box (10)" or "empty box". */
     public String describe() {
+        if (type.category() == com.tinyfactory.core.data.ItemCategory.EQUIPMENT) {
+            return "packed " + type.name();
+        }
         return isEmpty() ? "empty box" : type.name() + " box (" + count + ")";
     }
 }

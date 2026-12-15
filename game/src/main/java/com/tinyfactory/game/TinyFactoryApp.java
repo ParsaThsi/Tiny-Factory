@@ -24,10 +24,14 @@ import com.tinyfactory.core.Vec2;
 import com.tinyfactory.core.assembly.Workstation;
 import com.tinyfactory.core.data.GameData;
 import com.tinyfactory.core.logistics.Box;
+import com.tinyfactory.core.logistics.Locker;
 import com.tinyfactory.core.logistics.Supplier;
+import com.tinyfactory.core.progress.Contract;
+import com.tinyfactory.core.progress.Progression;
 import com.tinyfactory.core.sim.Direction;
 import com.tinyfactory.core.sim.Factory;
 import com.tinyfactory.core.sim.GridPos;
+import com.tinyfactory.core.sim.ProcessingMachine;
 import com.tinyfactory.core.sim.Restockable;
 import com.tinyfactory.game.interact.BenchModeState;
 import com.tinyfactory.game.interact.BoxEntity;
@@ -35,14 +39,20 @@ import com.tinyfactory.game.interact.CrateInteractable;
 import com.tinyfactory.game.interact.Hands;
 import com.tinyfactory.game.interact.WorkstationView;
 import com.tinyfactory.game.interact.Interactable;
+import com.tinyfactory.game.interact.LockerInteractable;
 import com.tinyfactory.game.interact.Interactables;
 import com.tinyfactory.game.interact.InteractionState;
 import com.tinyfactory.game.interact.MachineInteractable;
 import com.tinyfactory.game.interact.WorldBoxes;
+import com.tinyfactory.game.ui.DaySummaryState;
+import com.tinyfactory.game.ui.LockerMenuState;
+import com.tinyfactory.game.ui.MachineMenuState;
 import com.tinyfactory.game.ui.OrderComputerState;
 
 import java.io.File;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * Entry point. Milestone M4: order parts, assemble products by hand at the workstation (or let
@@ -69,6 +79,12 @@ public class TinyFactoryApp extends SimpleApplication {
     private Workstation workstation;
     private WorkstationView workstationView;
     private BenchModeState benchMode;
+    private DaySummaryState summary;
+    private MachineMenuState machineMenu;
+    private LockerMenuState lockerMenu;
+    private Runnable demoSetUpLocker;
+    private float escapeArmedUntil = -1;
+    private float elapsedTime;
     private BitmapText crosshair;
 
     private ScreenshotAppState screenshots;
@@ -134,8 +150,15 @@ public class TinyFactoryApp extends SimpleApplication {
         orderComputer = new OrderComputerState(session, player, interaction);
         stateManager.attach(orderComputer);
 
+        machineMenu = new MachineMenuState(session, hands, giveToPlayer, player, interaction);
+        stateManager.attach(machineMenu);
+        lockerMenu = new LockerMenuState(giveToPlayer, player, interaction);
+        stateManager.attach(lockerMenu);
+        boxes.setEquipmentHandler(entity -> setUpEquipment(entity.box().type().id(), scene, world, grid,
+                interactables, interaction));
+        demoSetUpLocker = () -> setUpEquipment(Locker.ITEM_ID, scene, world, grid, interactables, interaction);
         FactoryView view = new FactoryView(assetManager, session.factory(), coords, interactables,
-                building -> new MachineInteractable(building, data, interaction::toast),
+                building -> new MachineInteractable(building, data, interaction::toast, machineMenu::open),
                 source -> new CrateInteractable(source, session, giveToPlayer, interaction::toast));
         world.attachChild(view.root());
         session.factory().addListener(view);
@@ -150,14 +173,19 @@ public class TinyFactoryApp extends SimpleApplication {
         world.attachChild(workstationView.node());
 
         addProps(scene, world, grid, interactables, interaction);
-        addStarterMachines();
         stateManager.attach(new FactorySimState(session, view));
 
         addLights();
         addHud();
-        benchMode = new BenchModeState(workstationView, workstation, data, crosshair, player, interaction);
+        benchMode = new BenchModeState(workstationView, workstation, session, giveToPlayer, crosshair,
+                player, interaction);
         stateManager.attach(benchMode);
-        setUpEscapeKey();
+        summary = new DaySummaryState(session, this::stop,
+                List.of(orderComputer, machineMenu, lockerMenu, benchMode, player, interaction),
+                List.of(player, interaction));
+        stateManager.attach(summary);
+        setUpDayEvents(interaction);
+        setUpEscapeKey(interaction);
 
         if (setUpScreenshotMode()) {
             player.setEnabled(false); // keep the spawn view; ignore the real mouse
@@ -179,7 +207,7 @@ public class TinyFactoryApp extends SimpleApplication {
         interactables.register(computer, new Interactable() {
             @Override
             public String prompt(Hands hands) {
-                return "E  Use order computer";
+                return "E  Use computer  (contracts and parts shop)";
             }
 
             @Override
@@ -225,6 +253,31 @@ public class TinyFactoryApp extends SimpleApplication {
             }
         });
 
+        // Time clock on the front wall, left of the loading door. Press E twice to clock out.
+        Node timeClock = scene.timeClock(2.6f);
+        world.attachChild(timeClock);
+        interactables.register(timeClock, new Interactable() {
+            private float armedUntil = -1;
+
+            @Override
+            public String prompt(Hands hands) {
+                String now = "Time clock  -  " + session.clock().timeText();
+                return elapsedTime < armedUntil
+                        ? "E  again to clock out and end day " + session.clock().day() + "\n" + now
+                        : "E  Clock out early\n" + now;
+            }
+
+            @Override
+            public void interact(Hands hands) {
+                if (elapsedTime < armedUntil) {
+                    armedUntil = -1;
+                    session.clockOut();
+                } else {
+                    armedUntil = elapsedTime + 3f; // a second press within 3 s confirms
+                }
+            }
+        });
+
         int binX = grid.width() - 1;
         int binZ = 5;
         grid.place(binX, binZ);
@@ -253,11 +306,65 @@ public class TinyFactoryApp extends SimpleApplication {
     }
 
     /**
-     * Until buying machines arrives (M6), the factory starts with one Assembler T1 making
-     * phone stands. Its output crate faces east.
+     * The end of each day shows the summary; level-ups show a message, and reaching level 2
+     * places a free Assembler T1 until buying machines arrives (M7).
      */
-    private void addStarterMachines() {
-        session.factory().place("assembler_t1", new GridPos(4, 2), Direction.EAST).orElseThrow();
+    private void setUpDayEvents(InteractionState interaction) {
+        // These fire inside the simulation tick, so the screen changes wait for the next frame.
+        session.onDayEnd(daySummary -> enqueue(() -> {
+            interaction.putDownHeldBox(); // don't carry a box into the next day
+            summary.show();
+        }));
+        session.onLevelUp(level -> enqueue(() -> {
+            String unlocked = level.unlocks().stream()
+                    .map(id -> session.data().items().stream().filter(i -> i.id().equals(id))
+                            .map(i -> i.name()).findFirst()
+                            .orElseGet(() -> session.data().machines().stream().filter(m -> m.id().equals(id))
+                                    .map(m -> m.name()).findFirst().orElse(id)))
+                    .collect(Collectors.joining(", "));
+            interaction.toast("LEVEL " + level.level() + "!  Unlocked " + unlocked);
+            if (level.unlocks().contains("assembler_t1")) {
+                placeFreeAssembler();
+            }
+        }));
+    }
+
+    /** Free spots along the right wall where lockers get set up (until placement arrives in M7). */
+    private static final GridPos[] LOCKER_SPOTS = {new GridPos(9, 1), new GridPos(9, 2), new GridPos(9, 3)};
+
+    /**
+     * Sets up a delivered piece of equipment. For now the only one is the storage locker, which
+     * goes on the first free spot along the right wall, doors facing into the room.
+     *
+     * @return false (and a message) if it couldn't be set up
+     */
+    private boolean setUpEquipment(String itemId, FactoryScene scene, Node world, FactoryGrid grid,
+                                   Interactables interactables, InteractionState interaction) {
+        if (!Locker.ITEM_ID.equals(itemId)) {
+            interaction.toast("This can't be set up yet");
+            return false;
+        }
+        for (GridPos spot : LOCKER_SPOTS) {
+            if (grid.isFree(spot.x(), spot.z()) && session.factory().buildingAt(spot).isEmpty()) {
+                grid.place(spot.x(), spot.z());
+                Locker locker = session.addLocker();
+                Node model = scene.locker(spot.x(), spot.z(), -FastMath.HALF_PI);
+                world.attachChild(model);
+                interactables.register(model, new LockerInteractable(locker, lockerMenu::open, interaction::toast));
+                interaction.toast("Storage Locker set up by the right wall");
+                return true;
+            }
+        }
+        interaction.toast("No room for another locker by the right wall");
+        return false;
+    }
+
+    /** Level 2 reward: an Assembler T1 next to the workstation, output crate facing east. */
+    private void placeFreeAssembler() {
+        GridPos spot = new GridPos(4, 2);
+        if (session.factory().buildingAt(spot).isEmpty()) {
+            session.factory().place("assembler_t1", spot, Direction.EAST);
+        }
     }
 
     private void addLights() {
@@ -302,15 +409,30 @@ public class TinyFactoryApp extends SimpleApplication {
 
     private void updateHud() {
         Supplier supplier = session.supplier();
+        Progression progress = session.progression();
+        int next = progress.xpForNextLevel();
         StringBuilder text = new StringBuilder()
-                .append("Money: $").append(session.wallet().balance())
-                .append("\nShipped: ").append(session.shipping().totalShipped());
+                .append("Day ").append(session.clock().day()).append("   ").append(session.clock().timeText())
+                .append("\nMoney: $").append(session.wallet().balance())
+                .append("\nLevel ").append(progress.level()).append("   XP ").append(progress.xp())
+                .append(next >= 0 ? " / " + next : "");
+        if (session.special() != null) {
+            text.append("\nSpecial: ").append(session.special().name()).append(" +50%");
+        }
         int pending = supplier.pendingCount();
         if (pending > 0) {
             long ticks = supplier.ticksUntilNextDelivery(session.factory().currentTick());
             text.append("\nDeliveries on the way: ").append(pending)
                     .append(" (next in ").append((ticks + Factory.TICKS_PER_SECOND - 1) / Factory.TICKS_PER_SECOND)
                     .append(" s)");
+        }
+        List<Contract> accepted = session.contracts().accepted();
+        if (!accepted.isEmpty()) {
+            text.append("\n\nContracts (by 18:00):");
+            for (Contract c : accepted) {
+                text.append("\n  ").append(c.product().name()).append("  ").append(c.delivered())
+                        .append("/").append(c.quantity()).append("   $").append(c.reward());
+            }
         }
         String value = text.toString();
         if (!value.equals(shownHud)) {
@@ -319,8 +441,12 @@ public class TinyFactoryApp extends SimpleApplication {
         }
     }
 
-    /** Esc closes the order computer or steps back from the bench, otherwise quits (a pause menu comes later). */
-    private void setUpEscapeKey() {
+    /**
+     * Esc closes the computer or machine menu, or steps back from the bench. Otherwise it asks
+     * to be pressed again within 3 seconds before quitting, since nothing is saved yet
+     * (a pause menu comes with saving in M8).
+     */
+    private void setUpEscapeKey(InteractionState interaction) {
         inputManager.deleteMapping(INPUT_MAPPING_EXIT);
         inputManager.addMapping(ESCAPE, new KeyTrigger(KeyInput.KEY_ESCAPE));
         inputManager.addListener((ActionListener) (name, isPressed, tpf) -> {
@@ -329,10 +455,17 @@ public class TinyFactoryApp extends SimpleApplication {
             }
             if (orderComputer.isEnabled()) {
                 orderComputer.close();
+            } else if (machineMenu.isEnabled()) {
+                machineMenu.close();
+            } else if (lockerMenu.isEnabled()) {
+                lockerMenu.close();
             } else if (benchMode.isEnabled()) {
                 benchMode.leave();
-            } else {
+            } else if (elapsedTime < escapeArmedUntil) {
                 stop();
+            } else {
+                escapeArmedUntil = elapsedTime + 3f;
+                interaction.toast("Press Esc again to quit (progress isn't saved yet)");
             }
         }, ESCAPE);
     }
@@ -348,11 +481,52 @@ public class TinyFactoryApp extends SimpleApplication {
                 for (String part : new String[] {"stand_base", "hinge", "hinge", "rubber_pad"}) {
                     orderComputer.cart().add(session.data().item(part));
                 }
-                orderComputer.open();
+                orderComputer.open(OrderComputerState.Tab.SHOP);
+            }
+            case "contracts" -> {
+                // Accept the first contract and ship part of it, then show the Contracts tab.
+                Contract first = session.contracts().contracts().get(0);
+                session.acceptContract(first);
+                session.ship(new Box(0, first.product(), first.quantity() / 2));
+                orderComputer.open(OrderComputerState.Tab.CONTRACTS);
+            }
+            case "machine" -> {
+                // An assembler with some hinges loaded, its menu open.
+                placeFreeAssembler();
+                ProcessingMachine m = (ProcessingMachine) session.factory().buildingAt(new GridPos(4, 2)).orElseThrow();
+                m.restock(session.data().item("hinge"), 7);
+                machineMenu.open(m);
+            }
+            case "locker", "lockermenu" -> {
+                // A locker set up by the right wall with two boxes inside.
+                demoSetUpLocker.run();
+                Locker locker = session.lockers().get(0);
+                locker.store(session.boxOf(session.data().item("hinge"), 8).orElseThrow());
+                locker.store(session.boxOf(session.data().item("battery"), 10).orElseThrow());
+                if (demo.equals("lockermenu")) {
+                    lockerMenu.open(locker);
+                }
+            }
+            case "work" -> {
+                // Accepted contracts with some progress, computer closed: shows the HUD.
+                for (Contract c : session.contracts().contracts().subList(0, 2)) {
+                    session.acceptContract(c);
+                }
+                Contract first = session.contracts().contracts().get(0);
+                session.ship(new Box(0, first.product(), first.quantity() / 2));
+            }
+            case "summary" -> {
+                // Finish one contract, accept another, then clock out to show the day summary.
+                List<Contract> today = session.contracts().contracts();
+                session.acceptContract(today.get(0));
+                session.ship(new Box(0, today.get(0).product(), today.get(0).quantity()));
+                session.acceptContract(today.get(1));
+                session.clockOut();
             }
             case "assembly" -> {
                 // Stock the bench and the assembler, build two phone stands, put a third
                 // half-way together and step up to the bench.
+                placeFreeAssembler();
                 for (String part : new String[] {"stand_base", "hinge", "rubber_pad"}) {
                     workstation.restock(session.data().item(part), 10);
                     ((Restockable) session.factory().buildingAt(new GridPos(4, 2)).orElseThrow())
@@ -388,6 +562,7 @@ public class TinyFactoryApp extends SimpleApplication {
 
     @Override
     public void simpleUpdate(float tpf) {
+        elapsedTime += tpf;
         updateHud();
         workstationView.update();
 

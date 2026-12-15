@@ -1,10 +1,12 @@
 # Tiny Factory — Game Design Document
 
-*Working title. Version 0.2, 2026-12-10. Reworked around hands-on assembly, boxes and days.*
+*Working title. Version 0.3, 2026-12-11. Adds the secret magical side: night contracts, the inspector and daily specials.*
 
 ## 1. Pitch
 
 A first-person factory game. You start alone in a small, empty factory unit with a workbench and an order computer. You order parts, carry the boxes in, and assemble products by hand to fill each day's contracts. Leveling up unlocks machines that take over the work: first a moderate T1 assembler, then a fast T2, and later conveyor belts and part-making machines, until the factory runs itself.
+
+**The twist:** the workshop is a front. By day you make ordinary electronics. After hours, shady clients send suspicious orders for **magical items**, which pay far more but must be built fast and kept hidden. A safety inspector visits now and then, and anything magical left in the open gets you fined. Three strikes and the factory is shut down.
 
 ## 2. Design pillars
 
@@ -12,7 +14,8 @@ A first-person factory game. You start alone in a small, empty factory unit with
 2. **Physical logistics.** Everything arrives in boxes that you carry and unpack. Running out of stock is the main problem to manage.
 3. **Parts are reused.** A small set of parts combines into many products, so every unlock is useful in several places.
 4. **Days give structure.** Each day has contracts, a deadline and a summary with rewards and unlocks.
-5. **Small and finished beats big and broken.**
+5. **Something to hide.** The magical side adds risk, story and tension to the factory routine.
+6. **Small and finished beats big and broken.**
 
 ## 3. Core loop
 
@@ -51,14 +54,14 @@ Everything is based on **looking at something and pressing E**, with a short pro
 
 | Object | Unlock | What it does |
 |---|---|---|
-| **Order Computer** | Start | A shopping-website style screen, used with the mouse: - / + to set how many boxes of each part, a cart with the total, and Checkout (all or nothing). Later also machines and contracts |
+| **Order Computer** | Start | Contracts and Shop tabs, used with the mouse. Shop: - / + set how many of each part (Shift: by 10, up to 30 per part), a cart with the total, and Checkout (all or nothing). Only parts for unlocked products can be bought; the rest show the level that unlocks them |
 | **Loading Door** | Start | Ordered boxes appear here after a short delay (10–20 s) |
-| **Box** | — | Holds 10 of one item. Carry one at a time. Press E on a station to unload into it; leftovers stay in the box. Empty boxes go in the bin |
+| **Box** | — | Holds up to 10 of one item: an order of 8 arrives as one box of 8, 23 as boxes of 10, 10 and 3. Carry one at a time. Press E on a station to unload into it; leftovers stay in the box. Empty boxes go in the bin |
 | **Workstation** | Start | Manual assembly (section 6). Has a part tray for each part of the selected product |
 | **Shipping Area** | Start | A pallet by the loading door. Press E while holding a box of finished products to ship it and get paid |
 | **Trash Bin** | Start | Throw away empty boxes |
 | **Assembler T1** | Level 2 | Stocked by hand, assembles any unlocked product at moderate speed |
-| **Storage Shelf** | Level 3 | Holds boxes off the floor |
+| **Storage Locker** | Level 1, $150 | A closed steel locker holding 8 boxes out of sight (where magical items get hidden from the inspector in M6). Arrives as a packed crate; until placement exists (M7) pressing E on the crate sets it up by the right wall |
 | **Input Hopper + Conveyor Belt** | Level 4 | Unpack a box into a hopper; belts carry items between machines and into a shipping dock (paid automatically) |
 | **3D Printer** | Level 4 | Makes plastic parts from cheap filament |
 | **Metal Press** | Level 5 | Makes metal frames from steel sheet |
@@ -118,37 +121,68 @@ Reuse: Plastic Casing goes into 2 products, Circuit Board into 3, Battery into 3
 
 ## 8. Days, contracts and progression
 
+*M5 content confirmed with the user on 2026-12-11.*
+
 ### The day
-- Runs from **08:00 to 18:00** on an in-game clock. One in-game hour is one real minute, so a day is about **10 real minutes**.
+- Runs from **08:00 to 18:00** on an in-game clock. One in-game hour is one real minute, so a day is **10 real minutes**.
 - You can **clock out early** at the time clock by the door.
 - The clock is always visible in the corner of the screen.
+- Boxes, crates and stock stay where they are overnight. Parts ordered late arrive the next morning.
 
 ### Contracts
-- Each morning the computer offers **2–4 contracts**, for example: "Deliver 12 Remote Controls by 18:00. Reward $520 + 60 XP."
+- Each morning the computer offers **3 contracts** on a Contracts tab, for example: "Deliver 8 Phone Stands by 18:00. Reward $180 + 24 XP."
 - Accept as many as you think you can finish.
-- Shipping counts toward the oldest open contract for that product.
-- **Failed contracts** (not done by 18:00) give no reward and cost a small reputation penalty, which slightly reduces future rewards.
-- Products shipped with no matching contract sell at **50%** of base price.
+- **Reward = quantity × base price × 1.5**, rounded to $5. **XP per product:** Phone Stand 3, Remote Control 6, Desk Fan 8, Desk Lamp 8 (tunable).
+- Shipping counts toward the oldest open contract for that product. The contract pays its reward when it's complete.
+- **Failed contracts** (not done by 18:00) simply give no reward and no XP.
+- Products shipped with no matching contract sell at **full base price**.
+
+### Daily special
+- Each morning one unlocked product is the special: it earns **+50% everywhere today**, in free sales and in contract rewards. Specials start on day 2 (day 1 is a learning day, like rent).
 
 ### End-of-day summary
-Income, spending, contracts done or failed, XP gained, and level-ups with their unlocks.
+Income, spending, rent, contracts done or failed, XP gained, and level-ups with their unlocks.
 
 ### Levels
 | Level | XP needed | Unlocks |
 |---|---|---|
 | 1 | 0 | Workstation, Phone Stand, Remote Control |
 | 2 | 100 | **Assembler T1**, Desk Fan |
-| 3 | 250 | Desk Lamp, Storage Shelf, second Workstation |
+| 3 | 250 | Desk Lamp, second Workstation |
 | 4 | 450 | Conveyor Belt, Input Hopper, 3D Printer, Plastic Filament |
 | 5 | 700 | RC Car, Metal Press, Steel Sheet, bigger building (Workshop) |
 | 6 | 1000 | **Assembler T2**, Power Drill, Fast Belt |
 
 Levels unlock *what you can buy*. Money is still needed to buy it.
+Until buying machines arrives (M7), reaching level 2 places a free Assembler T1 in the factory. At level 1 everything is assembled by hand.
 
 ### Money
 - Start with **$300**.
-- Parts cost money, contracts pay money.
-- **Rent** of $100 a day starts on day 3, so there's always a reason to grow.
+- Parts cost money, products and contracts pay money.
+- **Rising rent**, charged each evening: day 1 is free, then **$50** for days 2–4, **$100** for days 5–7, **$150** for days 8–10, and so on (+$50 every 3 days). Better products and bigger contracts keep income growing with it.
+- Rent is charged even if it takes you below $0. **Ending two days in a row in debt loses the run.**
+
+## 8b. The secret side: magic after hours
+
+*Decided 2026-12-11. The exact magical items are not chosen yet; they get confirmed when their milestone starts.*
+
+### Daily special (an event)
+- Each morning the computer announces one **special item** that earns +50% today (see section 8).
+- Sometimes the special is a magical item: a big payout, but it has to be made and shipped in secret.
+
+### Suspicious contracts (an event)
+- Some evenings, after 18:00, an anonymous email arrives on the computer, e.g. *"3 Ember Daggers. Back door. 21:00. Tell no one."*
+- **Optional:** accept or ignore. Ignoring costs nothing (ignoring many in a row may mean fewer offers).
+- Accepting starts a **night shift** with a short deadline (about 3 real minutes): the lights dim, a box of strange glowing parts appears at the back door, you assemble at the bench and ship through a hidden drop at the back door.
+- Pays much more than day work. Completing them builds **Arcane reputation**, which unlocks new magical recipes (a second, secret progression track).
+
+### The inspector
+- **Warning:** a knock at the door and a message about 30 seconds before he arrives.
+- He **walks a fixed route** through the factory and stops at each station (the bench, machine crates, the shelves, the floor by the loading door).
+- At each stop he checks for anything magical in the open: parts on the bench, magical items in a crate, glowing boxes on the floor.
+- The player races ahead to hide things in a **locked cabinet**.
+- **Caught:** a fine and the magical items are confiscated. **Three times caught and the run is lost** (the factory is shut down).
+- Proposed: inspections get more likely the more magical work you do, so taking every night job is risky.
 
 ## 9. Simulation rules
 
@@ -186,7 +220,8 @@ Levels unlock *what you can buy*. Money is still needed to buy it.
 - Order computer, boxes and deliveries, carrying and restocking
 - Workstation with manual assembly
 - Shipping dock, money
-- Days, contracts, XP, levels 1–3 (Phone Stand, Remote, Desk Fan, Desk Lamp)
+- Days, contracts, XP, levels 1–3 (Phone Stand, Remote, Desk Fan, Desk Lamp), daily specials
+- Suspicious night contracts (a first set of magical items), the inspector, three strikes
 - Assembler T1, placed with the ghost preview
 - Save and load, main menu, a Windows build
 
@@ -204,13 +239,14 @@ Levels unlock *what you can buy*. Money is still needed to buy it.
 | M2 | Simulation core | Data-driven machines, belts and recipes with tests | ✅ |
 | M3 | Interaction and boxes | Look at objects and press E; order computer; boxes arrive at the door; carry, drop and restock | ✅ |
 | M4 | Workstation and shipping | Manual assembly steps, output crates, shipping area, money | ✅ |
-| M5 | Days and contracts | Clock, contracts, day summary, XP, levels, unlocks | |
-| M6 | Automation | Buy and place Assembler T1 with ghost preview; restock it; collect output | |
-| — | Visual slice | Lighting, ceiling, first real models, README screenshots | |
-| M7 | Save and ship | Save/load, menus, sounds, Windows `.exe` | |
-| M8+ | Full version | Belts/hoppers, printer/press, T2, bigger buildings | |
+| M5 | Days and contracts | Clock, contracts, day summary, XP, levels, unlocks, daily special | ✅ |
+| M6 | Night shift and inspector | Suspicious night contracts, first magical items, back-door drop, inspector route, locked cabinet, fines and three strikes | |
+| M7 | Automation and placement | Machines and equipment (Assembler T1, lockers) are bought and arrive packed in a crate. Using the crate shows a highlighted ghost of the space it will take (green = fits, red = blocked), with rotation (R), then places it. Lockers move to this system too | |
+| — | Visual slice | Lighting, ceiling, first real models (incl. the magical look), sounds, README screenshots | |
+| M8 | Save and ship | Save/load, menus, Windows `.exe` | |
+| M9+ | Full version | Belts/hoppers, printer/press, T2, bigger buildings, more magical items | |
 
-**Time:** M3–M7 is roughly 12–15 sessions. That's longer than the original 2–3 week plan, because hand assembly, boxes and days add a lot of game. The MVP is still a complete, playable loop.
+**Time:** M5–M8 is roughly 14–18 sessions. That's longer than the original 2–3 week plan, because hand assembly, boxes, days and the secret side add a lot of game. The MVP is still a complete, playable loop.
 
 ## 14. Risks
 
@@ -219,10 +255,14 @@ Levels unlock *what you can buy*. Money is still needed to buy it.
 | Scope grew with days, boxes and manual assembly | Levels 1–3 only for the MVP; belts and T2 wait for the full version |
 | Carrying boxes can feel tedious | Big boxes (10 items), fast unloading, storage near stations; automation removes it later |
 | Balance (prices, speeds, XP) | All numbers in JSON; a test plays a simulated day to check a day is winnable |
+| Inspector NPC (walking, checking) adds AI work | Fixed route and station-by-station checks, no vision cones or pathfinding |
 | New to game dev | Game logic stays plain Java with tests; engine code is explained as it's written |
 
 ## 15. Open questions
 
 - Final game name (check Steam for conflicts before making a store page)
 - Whether some contracts should span several days
-- **Theme for the products** (the drag-and-drop assembly works for any of them). Ideas so far: assembling RAM sticks, with running jokes about RAM prices; or a factory that secretly makes magical weapons. Items are all in JSON, so this can be decided late
+- ~~Theme~~ **Decided:** a normal electronics workshop that secretly makes magical items (section 8b)
+- Which magical items, parts and recipes (decide at M6)
+- Night-shift deadline length and fine amounts (tune during M5/M6)
+- Whether the day products stay electronics or get a light magical flavour too

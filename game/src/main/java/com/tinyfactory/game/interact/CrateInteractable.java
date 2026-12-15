@@ -6,7 +6,11 @@ import com.tinyfactory.core.sim.OutputSource;
 
 import java.util.function.Consumer;
 
-/** An output crate: press E with empty hands to take its products as a box. */
+/**
+ * An output crate. Press E to take its products as a box: with empty hands you get a new box,
+ * an empty box you're holding gets swapped for a full one, and a box of the same product gets
+ * topped up to 10.
+ */
 public final class CrateInteractable implements Interactable {
 
     private final OutputSource source;
@@ -25,19 +29,36 @@ public final class CrateInteractable implements Interactable {
 
     @Override
     public String prompt(Hands hands) {
-        if (source.outputCount() == 0) {
+        int count = source.outputCount();
+        if (count == 0) {
             return "Output crate (empty)";
         }
-        String contents = source.outputCount() + " " + source.outputType().name();
-        return hands.isEmpty()
-                ? "E  Take " + contents
-                : "Output crate: " + contents + "  (put your box down to take them)";
+        String name = source.outputType().name();
+        if (hands.isEmpty() || hands.held().box().isEmpty()) {
+            return "E  Take " + count + " " + name;
+        }
+        Box held = hands.held().box();
+        if (held.type().equals(source.outputType()) && held.space() > 0) {
+            return "E  Add " + Math.min(count, held.space()) + " " + name + " to your box";
+        }
+        return "Output crate: " + count + " " + name + "  (put your box down to take them)";
     }
 
     @Override
     public void interact(Hands hands) {
-        if (!hands.isEmpty()) {
+        if (source.outputCount() == 0) {
             return;
+        }
+        if (!hands.isEmpty() && !hands.held().box().isEmpty()) {
+            int added = session.collectInto(source, hands.held().box());
+            if (added > 0) {
+                toast.accept("+" + added + " " + hands.held().box().type().name() + " in your box ("
+                        + hands.held().box().count() + ")");
+            }
+            return;
+        }
+        if (!hands.isEmpty()) {
+            hands.release(); // swap the empty box for a full one
         }
         session.collect(source).ifPresent(box -> {
             giveToPlayer.accept(box);

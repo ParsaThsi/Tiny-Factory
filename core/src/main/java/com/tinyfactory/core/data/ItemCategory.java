@@ -1,8 +1,12 @@
 package com.tinyfactory.core.data;
 
-/** MATERIAL is bought from the supplier, PART is made and reused, PRODUCT is sold. */
+/**
+ * MATERIAL is raw stock, PART is assembled into products, PRODUCT is sold, and EQUIPMENT is
+ * furniture or machines that arrive packed in a crate and get set up in the factory.
+ */
 public enum ItemCategory {
     MATERIAL,
     PART,
-    PRODUCT
+    PRODUCT,
+    EQUIPMENT
 }

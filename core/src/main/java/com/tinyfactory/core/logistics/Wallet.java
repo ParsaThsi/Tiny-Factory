@@ -4,9 +4,33 @@ package com.tinyfactory.core.logistics;
 public final class Wallet {
 
     private int balance;
+    private int earnedToday;
+    private int spentToday;
 
     public Wallet(int startingBalance) {
         this.balance = startingBalance;
+    }
+
+    /** Takes money even if that leaves the balance below zero (used for rent). */
+    public void charge(int amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("amount can't be negative: " + amount);
+        }
+        balance -= amount;
+    }
+
+    public int earnedToday() {
+        return earnedToday;
+    }
+
+    public int spentToday() {
+        return spentToday;
+    }
+
+    /** Starts counting a new day's income and spending from zero. */
+    public void resetDayTotals() {
+        earnedToday = 0;
+        spentToday = 0;
     }
 
     public int balance() {
@@ -22,6 +46,7 @@ public final class Wallet {
             return false;
         }
         balance -= amount;
+        spentToday += amount;
         return true;
     }
 
@@ -30,5 +55,6 @@ public final class Wallet {
             throw new IllegalArgumentException("amount can't be negative: " + amount);
         }
         balance += amount;
+        earnedToday += amount;
     }
 }

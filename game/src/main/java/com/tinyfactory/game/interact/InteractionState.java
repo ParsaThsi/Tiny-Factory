@@ -180,6 +180,17 @@ public class InteractionState extends BaseAppState implements ActionListener {
         }
     }
 
+    /** Sets a carried box down where the player stands (used when the day ends). */
+    public void putDownHeldBox() {
+        if (hands.isEmpty()) {
+            return;
+        }
+        Vec2 pos = player.position();
+        float x = FastMath.clamp(pos.x(), EDGE_MARGIN, grid.width() - EDGE_MARGIN);
+        float z = FastMath.clamp(pos.z(), EDGE_MARGIN, grid.depth() - EDGE_MARGIN);
+        boxes.place(hands.release(), x, z);
+    }
+
     private void dropHeldBox() {
         Vec2 pos = player.position();
         float yaw = player.yaw();

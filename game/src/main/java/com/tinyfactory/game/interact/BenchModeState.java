@@ -25,12 +25,14 @@ import com.jme3.scene.Spatial.CullHint;
 import com.jme3.scene.shape.Box;
 import com.tinyfactory.core.assembly.Workstation;
 import com.tinyfactory.core.assembly.Workstation.PlaceResult;
+import com.tinyfactory.core.GameSession;
 import com.tinyfactory.core.data.GameData;
 import com.tinyfactory.game.Materials;
 import com.tinyfactory.game.ShadowedText;
 import com.tinyfactory.game.interact.WorkstationView.Target;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Standing at the workbench. The camera glides to a close-up of the bench and the mouse
@@ -42,6 +44,7 @@ public class BenchModeState extends BaseAppState implements ActionListener {
 
     private static final String GRAB = "Bench_Grab";
     private static final String LEAVE = "Bench_Leave";
+    private static final String TAKE_BACK = "Bench_TakeBack";
     private static final float MOVE_SECONDS = 0.35f;
     private static final float FEEDBACK_SECONDS = 2.5f;
     /** Dragged parts float this far above the bench top. */
@@ -56,6 +59,8 @@ public class BenchModeState extends BaseAppState implements ActionListener {
     private final WorkstationView view;
     private final Workstation bench;
     private final GameData data;
+    private final GameSession session;
+    private final Consumer<com.tinyfactory.core.logistics.Box> giveToPlayer;
     private final AppState[] pausedWhileOpen;
     private final Spatial crosshair;
 
@@ -80,14 +85,17 @@ public class BenchModeState extends BaseAppState implements ActionListener {
     private String dragging;
 
     /**
+     * @param giveToPlayer    puts a box (products from the crate, parts from a tray) in the player's hands
      * @param pausedWhileOpen states (walking, the E/Q system) switched off at the bench
      * @param crosshair       hidden at the bench, where the mouse cursor is used instead
      */
-    public BenchModeState(WorkstationView view, Workstation bench, GameData data, Spatial crosshair,
-                          AppState... pausedWhileOpen) {
+    public BenchModeState(WorkstationView view, Workstation bench, GameSession session,
+                          Consumer<com.tinyfactory.core.logistics.Box> giveToPlayer, Spatial crosshair, AppState... pausedWhileOpen) {
         this.view = view;
         this.bench = bench;
-        this.data = data;
+        this.session = session;
+        this.data = session.data();
+        this.giveToPlayer = giveToPlayer;
         this.crosshair = crosshair;
         this.pausedWhileOpen = pausedWhileOpen;
         setEnabled(false);
@@ -121,7 +129,8 @@ public class BenchModeState extends BaseAppState implements ActionListener {
         hint = new ShadowedText(font, 1f, new ColorRGBA(0.85f, 0.88f, 0.9f, 1f));
         hoverLabel = new ShadowedText(font, 1f, new ColorRGBA(1f, 0.9f, 0.5f, 1f));
         feedback = new ShadowedText(font, 1.1f, GOOD);
-        hint.setText("Left mouse: drag parts      Click the screen: switch product      E / Esc: step back");
+        hint.setText("Left mouse: drag parts, click the crate to take products      "
+                + "Right-click: take parts back      E / Esc: step back");
     }
 
     @Override
@@ -147,7 +156,8 @@ public class BenchModeState extends BaseAppState implements ActionListener {
         InputManager input = getApplication().getInputManager();
         input.addMapping(GRAB, new MouseButtonTrigger(MouseInput.BUTTON_LEFT));
         input.addMapping(LEAVE, new KeyTrigger(KeyInput.KEY_E), new KeyTrigger(KeyInput.KEY_TAB));
-        input.addListener(this, GRAB, LEAVE);
+        input.addMapping(TAKE_BACK, new MouseButtonTrigger(MouseInput.BUTTON_RIGHT));
+        input.addListener(this, GRAB, LEAVE, TAKE_BACK);
         input.setCursorVisible(true);
 
         float width = cam.getWidth();
@@ -168,6 +178,7 @@ public class BenchModeState extends BaseAppState implements ActionListener {
         input.removeListener(this);
         input.deleteMapping(GRAB);
         input.deleteMapping(LEAVE);
+        input.deleteMapping(TAKE_BACK);
         cancelDrag();
         for (ShadowedText t : new ShadowedText[] {instructions, hint, hoverLabel, feedback}) {
             t.node().removeFromParent();
@@ -262,16 +273,21 @@ public class BenchModeState extends BaseAppState implements ActionListener {
                     .toList();
             step = "Attach the " + String.join(" and ", remaining) + " to the " + main;
         }
-        return step + "\nMaking " + product + "  ($" + bench.product().price() + " each)      Crate "
-                + bench.outputCount() + "/" + Workstation.OUTPUT_CAPACITY;
+        String crate = bench.outputCount() == 0 ? "empty"
+                : bench.outputCount() + " " + bench.outputType().name();
+        return step + "\nMaking " + product + "  ($" + bench.product().price() + " each)  -  click the screen to switch"
+                + "      Crate: " + crate;
     }
 
     private String hoverText(Target target) {
         return switch (target.kind()) {
-            case TRAY -> data.item(target.partId()).name() + "  (" + bench.trayCount(target.partId()) + ")";
-            case SCREEN -> "Switch product";
-            case PRODUCT -> bench.product().name() + " - drag it into the crate";
-            case CRATE -> "Output crate  " + bench.outputCount() + "/" + Workstation.OUTPUT_CAPACITY;
+            case TRAY -> data.item(target.partId()).name() + "  (" + bench.trayCount(target.partId()) + ")"
+                    + (bench.trayCount(target.partId()) > 0 ? "\nRight-click: take them out" : "");
+            case SCREEN -> "Click: switch product";
+            case PRODUCT -> bench.product().name() + " - drag it into the crate\nRight-click: take it apart";
+            case PLACED -> "Right-click: take the parts off";
+            case CRATE -> bench.outputCount() == 0 ? "Output crate (empty)"
+                    : "Click: take " + bench.outputCount() + " " + bench.outputType().name();
             case MAT, NONE -> "";
         };
     }
@@ -285,6 +301,8 @@ public class BenchModeState extends BaseAppState implements ActionListener {
         }
         if (LEAVE.equals(name) && isPressed) {
             leave();
+        } else if (TAKE_BACK.equals(name) && isPressed && dragging == null) {
+            takeBack(view.pick(cursorRay()));
         } else if (GRAB.equals(name)) {
             if (isPressed) {
                 grab(view.pick(cursorRay()));
@@ -306,12 +324,37 @@ public class BenchModeState extends BaseAppState implements ActionListener {
                 }
             }
             case PRODUCT -> startDrag(PRODUCT, view.colorOf(bench.recipe().output()), 0.08f);
+            case CRATE -> session.collect(bench).ifPresent(box -> {
+                giveToPlayer.accept(box);
+                leave(); // you step back holding the box
+            });
             case SCREEN -> {
                 if (bench.selectNextRecipe()) {
                     showFeedback("Now making " + bench.product().name(), GOOD);
+                } else if (!bench.canChangeRecipe()) {
+                    showFeedback("Finish the product on the mat, or right-click it to take it apart", ERROR);
                 } else {
-                    showFeedback("Finish the product on the mat and empty the crate to switch", ERROR);
+                    showFeedback("No other products unlocked yet", ERROR);
                 }
+            }
+            default -> { }
+        }
+    }
+
+    /** Right-click: parts from a tray go into a box in your hands; parts on the mat go back to their trays. */
+    private void takeBack(Target target) {
+        switch (target.kind()) {
+            case TRAY -> {
+                String part = target.partId();
+                int taken = bench.takeFromTray(part, com.tinyfactory.core.logistics.Box.STANDARD_SIZE);
+                session.boxOf(data.item(part), taken).ifPresentOrElse(box -> {
+                    giveToPlayer.accept(box);
+                    leave();
+                }, () -> showFeedback("The " + data.item(part).name() + " tray is already empty", ERROR));
+            }
+            case PLACED, PRODUCT -> {
+                int returned = bench.clearMat();
+                showFeedback(returned + (returned == 1 ? " part" : " parts") + " back in the trays", GOOD);
             }
             default -> { }
         }
@@ -389,6 +432,8 @@ public class BenchModeState extends BaseAppState implements ActionListener {
             case TRAY_EMPTY -> "The " + name + " tray is empty: step back and restock it from a box";
             case OUTPUT_FULL -> "The output crate is full: step back and take the products out";
             case PRODUCT_WAITING -> "Drag the finished " + bench.product().name() + " into the crate first";
+            case CRATE_HAS_OTHER -> "The crate still has " + bench.outputType().name()
+                    + "s: click it to take them out first";
         };
     }
 

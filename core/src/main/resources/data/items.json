@@ -15,10 +15,12 @@
   { "id": "plastic_filament", "name": "Plastic Filament", "category": "MATERIAL", "price": 3,  "color": "#E8E8E8" },
   { "id": "steel_sheet",      "name": "Steel Sheet",      "category": "MATERIAL", "price": 4,  "color": "#8A9299" },
 
-  { "id": "phone_stand",      "name": "Phone Stand",      "category": "PRODUCT",  "price": 15, "color": "#8E44AD" },
-  { "id": "remote_control",   "name": "Remote Control",   "category": "PRODUCT",  "price": 35, "color": "#222831" },
-  { "id": "desk_fan",         "name": "Desk Fan",         "category": "PRODUCT",  "price": 45, "color": "#00ADB5" },
-  { "id": "desk_lamp",        "name": "Desk Lamp",        "category": "PRODUCT",  "price": 40, "color": "#F1C40F" },
-  { "id": "rc_car",           "name": "RC Car",           "category": "PRODUCT",  "price": 80, "color": "#C0392B" },
-  { "id": "power_drill",      "name": "Power Drill",      "category": "PRODUCT",  "price": 85, "color": "#E67E22" }
+  { "id": "phone_stand",      "name": "Phone Stand",      "category": "PRODUCT",  "price": 15, "color": "#8E44AD", "xp": 3 },
+  { "id": "remote_control",   "name": "Remote Control",   "category": "PRODUCT",  "price": 35, "color": "#222831", "xp": 6 },
+  { "id": "desk_fan",         "name": "Desk Fan",         "category": "PRODUCT",  "price": 45, "color": "#00ADB5", "xp": 8 },
+  { "id": "desk_lamp",        "name": "Desk Lamp",        "category": "PRODUCT",  "price": 40, "color": "#F1C40F", "xp": 8 },
+  { "id": "rc_car",           "name": "RC Car",           "category": "PRODUCT",  "price": 80, "color": "#C0392B", "xp": 12 },
+  { "id": "power_drill",      "name": "Power Drill",      "category": "PRODUCT",  "price": 85, "color": "#E67E22", "xp": 12 },
+
+  { "id": "storage_locker",   "name": "Storage Locker",   "category": "EQUIPMENT", "price": 150, "color": "#4A5A6A" }
 ]
